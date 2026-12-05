@@ -117,6 +117,7 @@ function leerEntradas_() {
         var v = d.fields[k]; f[k] = v.stringValue !== undefined ? v.stringValue : v.integerValue !== undefined ? Number(v.integerValue) :
           v.doubleValue !== undefined ? v.doubleValue : v.booleanValue !== undefined ? v.booleanValue : v.timestampValue !== undefined ? v.timestampValue : null;
       });
+      if (!f.creado && d.createTime) f.creado = new Date(d.createTime).toISOString();   // entradas viejas sin fecha: usa el momento real en que se crearon en Firestore
       out.push({ id: d.name.split("/").pop(), f: f });
     });
   } while (tok);
