@@ -1,8 +1,8 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Organik Collabs - ACCESOS</title>
-<meta name="description" content="Comprá tu entrada para Organik Collabs · Sábado 02/01/2027 · Tucumán. Acceso +21.">
+<meta name="description" content="Comprá tu entrada para Organik Collabs · Sábado 02/01/2027 · Tucumán. Acceso +18.">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Organik Collabs">
 <meta property="og:title" content="Organik Collabs - ACCESOS">
-<meta property="og:description" content="Comprá tu entrada · Sábado 02/01/2027 · Tucumán · Acceso +21">
+<meta property="og:description" content="Comprá tu entrada · Sábado 02/01/2027 · Tucumán · Acceso +18">
 <meta property="og:url" content="https://venisalbosqueorganik.netlify.app/"><meta property="og:locale" content="es_AR">
 <meta property="og:image" content="https://marianoncrz.github.io/Organik_Collabs/assets/og-organik.png"><meta property="og:image:width" content="600"><meta property="og:image:height" content="600">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Organik Collabs - ACCESOS"><meta name="twitter:image" content="https://marianoncrz.github.io/Organik_Collabs/assets/og-organik.png">
@@ -136,7 +136,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div class="big">02.01.27</div>
     <div class="mono">Apertura<b>15:00</b></div>
     <div class="mono">Cupo<b>Limitado</b></div>
-    <div class="mono">Acceso<b>+21</b></div>
+    <div class="mono">Acceso<b>+18</b></div>
   </div>
   <div class="acts"><a class="cta" href="#entradas">Comprar entrada ↓</a><a class="ghost mono" href="https://frabjous-maamoul-c17db6.netlify.app" data-fiesta target="_blank" rel="noopener">Ver la fiesta ↗</a></div>
 </div></header>
@@ -157,11 +157,12 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <label class="mono" for="w">WhatsApp<input id="w" type="tel" autocomplete="tel" placeholder="381 000 0000" required></label>
       <label class="mono" for="q">Cantidad de entradas<select id="q"></select></label>
       <div class="mono">Entrada<div id="tandas" style="margin-top:10px"></div></div>
-      <label class="chk" for="m"><input id="m" type="checkbox"><span><b>Tengo 21 años o más</b> y acepto el derecho de admisión y los <a href="terminos.html" target="_blank" rel="noopener">Términos y Condiciones</a>.<small class="mono" style="display:block;color:var(--leaf);margin-top:6px">Tenés que tildar esta casilla para continuar</small></span></label>
+      <label class="chk" for="m"><input id="m" type="checkbox"><span><b>Tengo 18 años o más</b> y acepto el derecho de admisión y los <a href="terminos.html" target="_blank" rel="noopener">Términos y Condiciones</a>.<small class="mono" style="display:block;color:var(--leaf);margin-top:6px">Tenés que tildar esta casilla para continuar</small></span></label>
       <div class="antes mono"><b>Antes de comprar</b><ul>
         <li>Tu pedido queda <strong>PENDIENTE</strong> hasta que verifiquemos el pago. Es normal.</li>
         <li>Tenés <strong>48 horas</strong> para transferir y enviarnos el comprobante por WhatsApp. Si no, se cancela.</li>
         <li>Verificamos pagos de 10 a 23 hs. Te enviamos las entradas por email dentro de las 12 hs del pago.</li>
+        <li><strong>Tanda 2 CT:</strong> se ingresa únicamente <strong>hasta las 18 hs</strong>. Si llegás después, perdés la entrada. Asegurate de llegar a tiempo.</li>
         <li>Sin devoluciones. Si se suspende el evento, tu entrada vale para una de las 3 próximas fechas. <a href="terminos.html" target="_blank" rel="noopener">Ver Términos y Condiciones</a></li></ul></div>
       <p id="resumen" class="mono" style="margin:0;color:var(--leaf)"></p>
       <div><button class="cta" type="submit">Comprar entrada ↗</button></div>
@@ -184,7 +185,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <script src="config.js"></script>
 <script>
 (function(){
-  var O=window.ORGANIK||{},T=O.tandas||[],MAX=O.maxPorPersona||10;
+  var O=window.ORGANIK||{},T=(O.tandas||[]).filter(function(t){return !t.oculta}),MAX=O.maxPorPersona||10;
   var $=function(id){return document.getElementById(id)};
   if(O.paginaFiesta)document.querySelectorAll('[data-fiesta]').forEach(function(a){a.href=O.paginaFiesta});
   var f=$('f'),err=$('err'),ok=$('ok'),btn=f.querySelector('button'),q=$('q'),box=$('tandas'),res=$('resumen');
@@ -211,7 +212,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function resumir(){
     var t=elegida(),n=+q.value||1;
     btn.textContent=(n>1?'Comprar entradas':'Comprar entrada')+' ↗';
-    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':''):'';
+    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':'')+(t.id==='Tanda2CT'?' · Ingreso únicamente hasta las 18 hs: pasado ese horario se pierde la entrada':''):'';
   }
   function bloquear(on){
     f.classList.toggle('off',on);
@@ -283,7 +284,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if(w.length<8||w.length>15){err.textContent='Revisá el WhatsApp.';return}
     if(!(cant>=1&&cant<=MAX)){err.textContent='Elegí entre 1 y '+MAX+' entradas.';return}
     if(!t||abiertas().indexOf(t)<0){err.textContent='Elegí una entrada disponible.';return}
-    if(!$('m').checked){var cj=$('m').closest('.chk');cj.classList.remove('err');void cj.offsetWidth;cj.classList.add('err');cj.scrollIntoView({behavior:'smooth',block:'center'});err.textContent='Tildá la casilla de +21 para continuar.';return}
+    if(!$('m').checked){var cj=$('m').closest('.chk');cj.classList.remove('err');void cj.offsetWidth;cj.classList.add('err');cj.scrollIntoView({behavior:'smooth',block:'center'});err.textContent='Tildá la casilla de +18 para continuar.';return}
     var datos={nombre:n,dni:dni,correo:e,whatsapp:w,cantidad:cant,tanda:t.id,tandaNombre:t.nombre,precioUnitario:t.precio,total:t.precio*cant,metodo:m,estado:'Pendiente',mayor21:true};
     pedirConfirmacion(datos,function(){
       if(abiertas().indexOf(t)<0){err.textContent='Esa entrada dejó de estar disponible.';return}
