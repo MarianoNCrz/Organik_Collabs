@@ -24,7 +24,7 @@ details.cl{background:none;border:0;padding:0;margin:8px 0 0}details.cl summary{
 #lerr{font-size:13px;margin:8px 0;min-height:18px}#lerr.er{color:#c62828}#lerr.ok{color:#2e7d32}.ayuda{font-size:12px;color:#888;margin:-4px 0 8px}.ayuda a{color:#0066cc;cursor:pointer}
 @media(max-width:560px){.st{grid-template-columns:repeat(2,1fr)}}
 body.ro #rob{display:block!important}
-body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.ro #t-inv .o:has(#iv),body.ro #t-cum .o:has(#cv){display:none!important}
+body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.ro #t-inv .o:has(#iv),body.ro #t-cum .o:has(#cv){display:none!important}
 </style></head><body><div class="c">
 <div class="hd"><h1>Panel de ventas · Organik Collabs</h1><div id="who"></div></div>
 <div id="login"><p>Ingresá con una cuenta de Google autorizada.</p><button class="p" onclick="entrar()">Ingresar con Google</button></div>
@@ -36,6 +36,7 @@ body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.
   <div class="st"><div><b id="s1">0</b>Pedidos</div><div><b id="s2">0</b>Pendientes</div><div><b id="s3">0</b>Entradas pagas</div><div><b id="s4">$0</b>Recaudado</div></div>
   <details><summary>Envío de emails</summary><input type="password" id="clave" placeholder="Clave del script de email (se guarda en este navegador)"></details>
   <div class="f"><select id="fe"><option value="">Todos</option><option>Pendiente</option><option>Pagado</option><option>Anulado</option></select><input id="fb" placeholder="Buscar por nombre, DNI, código o correo"></div>
+  <button id="exp" type="button" style="width:100%;margin:0 0 10px;padding:11px">⬇ Descargar clientes (CSV: nombre, WhatsApp, DNI, ¿ya tiene entrada?)</button>
   <div id="lista"></div>
   </div>
   <div id="t-pue" hidden>
@@ -155,6 +156,31 @@ function pintar() {
   const l = pedidos.filter(p => (!e || p.estado === e) && (!b || [p.nombre, p.dni, p.id, p.correo].join(' ').toLowerCase().includes(b)));
   $('lista').innerHTML = l.length ? l.map(tarjeta).join('') : '<p>No hay pedidos.</p>';
 }
+
+// ---------- Descargar clientes (un renglón por cliente, para cruzar con otras bases) ----------
+const waNorm = w => { let d = String(w || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 10) d = '549' + d; return d; };
+const csvCel = v => { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };   // evita que Excel interprete fórmulas
+function exportarClientes() {
+  const por = new Map();
+  [...pedidos].sort((a, b) => (a.creado && a.creado.toMillis ? a.creado.toMillis() : 0) - (b.creado && b.creado.toMillis ? b.creado.toMillis() : 0)).forEach(p => {
+    const dni = String(p.dni || '').replace(/\D/g, ''), wa = waNorm(p.whatsapp), k = dni || wa || p.id;
+    let c = por.get(k);
+    if (!c) { c = { nombre: p.nombre, wa, waRaw: p.whatsapp, dni, correo: p.correo, pag: 0, pend: 0, ult: 0, ids: [] }; por.set(k, c); }
+    c.nombre = p.nombre || c.nombre; c.correo = p.correo || c.correo; c.waRaw = p.whatsapp || c.waRaw; c.wa = wa || c.wa;   // queda el dato del pedido más reciente
+    if (p.estado === 'Pagado') c.pag += Number(p.cantidad) || 0; else if (p.estado === 'Pendiente') c.pend += Number(p.cantidad) || 0;
+    const m = p.creado && p.creado.toMillis ? p.creado.toMillis() : 0; if (m > c.ult) c.ult = m; c.ids.push(p.id + (p.estado === 'Anulado' ? ' (anulado)' : ''));
+  });
+  const fe = m => m ? new Date(m).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Tucuman' }) : '';
+  const cab = ['Nombre y Apellido', 'WhatsApp (con código de país)', 'WhatsApp (como lo escribió)', 'DNI', 'Correo', 'Entradas pagadas', 'Entradas pendientes de pago', 'Ya tiene entrada', 'Último pedido', 'Pedidos'];
+  const filas = [...por.values()].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).map(c => [c.nombre, c.wa, c.waRaw, c.dni, c.correo, c.pag, c.pend, c.pag > 0 ? 'Sí' : 'No', fe(c.ult), c.ids.join(' ')]);
+  const csv = '\ufeff' + [cab, ...filas].map(r => r.map(csvCel).join(',')).join('\r\n');
+  const a = document.createElement('a'), d = new Date();
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'clientes_organik_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.csv';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  aviso('✓ Descargado: ' + filas.length + ' clientes (' + filas.filter(f => f[7] === 'Sí').length + ' ya tienen entrada).');
+}
+$('exp').onclick = exportarClientes;
 
 function qrPng(txt) {
   const qr = qrcode(0, 'M'); qr.addData(txt); qr.make();
