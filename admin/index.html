@@ -56,6 +56,7 @@ body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:h
     <div class="st"><div><b id="i1">0</b>Invitados</div><div><b id="i2">0</b>Ya ingresaron</div><div><b id="i3">0</b>Faltan</div><div><b>$0</b>Gratis</div></div>
     <div class="o">
       <div class="t"><span>Nuevo invitado (entrada gratis)</span></div>
+      <label>Tipo de invitación<select id="it"><option value="gratis">Acceso gratis</option><option value="sorteo">Sorteo</option></select></label>
       <label>Nombre y apellido<input id="in" placeholder="Nombre y apellido"></label>
       <div class="g2"><label>DNI<input id="id" inputmode="numeric" maxlength="9" placeholder="Sin puntos"></label><label>Cantidad<input id="ic" type="number" min="1" max="10" value="1" inputmode="numeric"></label></div>
       <label>Correo (opcional: se le envía el QR; no se guarda)<input id="ie" type="email" placeholder="correo@ejemplo.com"></label>
@@ -197,7 +198,7 @@ async function enviar(p, ids, marcar = true) {
   let j;
   try {
     const r = await fetch(O.emailScriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ clave, email: p.correo, nombre: p.nombre, tanda: p.tanda || '', qrs: ids.map(id => ({ id, png: qrPng(id) })) }) });
+      body: JSON.stringify({ clave, email: p.correo, nombre: p.nombre, tanda: p.tanda || '', tipo: p.tipo || '', qrs: ids.map(id => ({ id, png: qrPng(id) })) }) });
     j = await r.json();
   } catch (e) { throw new Error('sin conexión o URL del script incorrecta'); }
   if (!j.ok) throw new Error(j.error || 'error desconocido');
@@ -278,22 +279,22 @@ function pintarI() {
   $('i2').textContent = ing; $('i3').textContent = sueltos.length - ing;
   const l = [...sueltos].sort((a, b) => String(a.nombre).localeCompare(b.nombre));
   $('ilista').innerHTML = l.length ? l.map(x => `<div class="o"><div class="t"><span>${esc(x.nombre)}</span><span class="b ${x.ingreso ? 'Pagado' : 'Pendiente'}">${x.ingreso ? 'Ingresó' : 'Sin ingresar'}</span></div>
-    <div class="m">${esc(x.id)}</div>
+    <div class="m">${esc(x.id)}${x.motivo === 'sorteo' ? ' · Sorteo' : x.motivo === 'gratis' ? ' · Acceso gratis' : ''}</div>
     <div class="a">${x.ingreso ? '' : `<button data-a="anuli" data-id="${esc(x.id)}">Anular</button>`}</div></div>`).join('') : '<p>Todavía no hay invitados.</p>';
 }
 async function crearInvitados() {
-  const nombre = $('in').value.trim().replace(/\s+/g, ' '), dni = $('id').value.replace(/\D/g, ''), cant = parseInt($('ic').value, 10) || 1, correo = $('ie').value.trim().toLowerCase();
+  const nombre = $('in').value.trim().replace(/\s+/g, ' '), dni = $('id').value.replace(/\D/g, ''), cant = parseInt($('ic').value, 10) || 1, correo = $('ie').value.trim().toLowerCase(), motivo = $('it').value === 'sorteo' ? 'sorteo' : 'gratis';
   if (nombre.length < 3) { aviso('Escribí nombre y apellido.'); return; }
   if (!/^\d{6,9}$/.test(dni)) { aviso('Revisá el DNI (6 a 9 números).'); return; }
   if (cant < 1 || cant > 10) { aviso('La cantidad va de 1 a 10.'); return; }
   if (correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { aviso('Revisá el correo, o dejalo vacío.'); return; }
-  if (!confirm('¿Crear ' + cant + ' entrada(s) gratis para ' + nombre + '?')) return;
+  if (!confirm('¿Crear ' + cant + ' entrada(s) gratis (' + (motivo === 'sorteo' ? 'sorteo' : 'acceso gratis') + ') para ' + nombre + '?')) return;
   const ya = await getDocs(query(collection(db, 'entradas'), where('dni', '==', dni)));
   let n = 0; ya.forEach(d => { const k = parseInt(d.id.split('_')[1], 10); if (k >= n) n = k + 1; });
   const ids = Array.from({ length: cant }, (_, i) => dni + '_' + (n + i)), b = writeBatch(db);
-  ids.forEach(id => b.set(doc(db, 'entradas', id), { origen: 'invitado', dni, nombre, tanda: 'Invitado', ingreso: false, hora: '', creado: serverTimestamp() }));
+  ids.forEach(id => b.set(doc(db, 'entradas', id), { origen: 'invitado', dni, nombre, tanda: 'Invitado', motivo, ingreso: false, hora: '', creado: serverTimestamp() }));
   await b.commit(); $('in').value = ''; $('id').value = ''; $('ic').value = 1; $('ie').value = '';
-  if (correo) { try { await enviar({ correo, nombre }, ids, false); aviso('✓ Invitación creada y QR enviado a ' + correo); } catch (e) { aviso('Invitación creada, pero el email falló: ' + e.message + '. Anulala y volvé a crearla.'); } }
+  if (correo) { try { await enviar({ correo, nombre, tipo: motivo }, ids, false); aviso('✓ Invitación creada y QR enviado a ' + correo); } catch (e) { aviso('Invitación creada, pero el email falló: ' + e.message + '. Anulala y volvé a crearla.'); } }
   else aviso('✓ Invitación creada: ' + ids.join(', ') + ' (sin correo no se envía el QR)');
 }
 $('iv').onclick = async () => { if (ocupado) return; ocupado = true; $('iv').disabled = true; try { await crearInvitados(); } catch (e) { aviso('No se pudo crear: ' + e.message); } ocupado = false; $('iv').disabled = false; };
@@ -416,7 +417,7 @@ async function crearCumple() {
   // origen 'invitado' a propósito: finanzas lo cuenta como invitado (entrada gratis) y no como venta. Los invitados NO tienen entrada acá: la compran en la web.
   await setDoc(doc(db, 'entradas', id), { origen: 'invitado', dni, nombre, tanda: 'Invitado', cumple: cid, cumpleNombre: nombre, cumpleDni: dni, cumpleLista: lista.map(x => ({ n: limpiaNom(x.nombre), d: x.dni })), ingreso: false, hora: '', creado: serverTimestamp() });
   const total = lista.length; lista = []; pintarLista(); ['cn', 'cd', 'ce'].forEach(k => $(k).value = '');
-  if (correo) { try { await enviar({ correo, nombre }, [id], false); aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista) y QR del cumpleañero enviado a ' + correo); } catch (e) { aviso('Cumpleaños creado, pero el email falló: ' + e.message + '. Usá "Enviar QR al cumpleañero" en la tarjeta.'); } }
+  if (correo) { try { await enviar({ correo, nombre, tipo: 'cumple' }, [id], false); aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista) y QR del cumpleañero enviado a ' + correo); } catch (e) { aviso('Cumpleaños creado, pero el email falló: ' + e.message + '. Usá "Enviar QR al cumpleañero" en la tarjeta.'); } }
   else aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista). Entrada del cumpleañero: ' + id + ' (sin correo no se envía el QR).');
 }
 $('cv').onclick = async () => { if (ocupado) return; ocupado = true; $('cv').disabled = true; try { await crearCumple(); } catch (e) { aviso('No se pudo crear: ' + e.message); } ocupado = false; $('cv').disabled = false; };
@@ -469,7 +470,7 @@ $('clista').addEventListener('click', async ev => {
       const correo = (prompt('¿A qué correo enviamos el QR de ' + x.nombre + '? (no se guarda)') || '').trim().toLowerCase();
       if (!correo) { /* cancelado */ }
       else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) aviso('Ese correo no parece válido.');
-      else { aviso('Enviando email...'); await enviar({ correo, nombre: x.nombre }, [x.id], false); aviso('✓ QR enviado a ' + correo); }
+      else { aviso('Enviando email...'); await enviar({ correo, nombre: x.nombre, tipo: 'cumple' }, [x.id], false); aviso('✓ QR enviado a ' + correo); }
     }
     else if (bt.dataset.a === 'anulc') {
       if (x.ingreso) aviso('El cumpleañero ya ingresó: no se puede anular.');
