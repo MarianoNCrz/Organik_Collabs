@@ -59,7 +59,7 @@ body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:h
       <label>Tipo de invitación<select id="it"><option value="gratis">Acceso gratis</option><option value="sorteo">Sorteo</option></select></label>
       <label>Nombre y apellido<input id="in" placeholder="Nombre y apellido"></label>
       <div class="g2"><label>DNI<input id="id" inputmode="numeric" maxlength="9" placeholder="Sin puntos"></label><label>Cantidad<input id="ic" type="number" min="1" max="10" value="1" inputmode="numeric"></label></div>
-      <label>Correo (opcional: se le envía el QR; no se guarda)<input id="ie" type="email" placeholder="correo@ejemplo.com"></label>
+      <label>Correo (obligatorio: se le envía el QR; no se guarda)<input id="ie" type="email" required placeholder="correo@ejemplo.com"></label>
       <button class="p" id="iv" style="width:100%;padding:14px">Crear invitación</button>
     </div>
     <h3>Invitados cargados</h3>
@@ -79,7 +79,7 @@ body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:h
         <div id="lerr"></div>
         <button id="cadd" type="button">+ Agregar invitado</button>
       </div>
-      <label style="margin-top:8px">Correo del cumpleañero (opcional: se le envía su QR gratis; no se guarda)<input id="ce" type="email" placeholder="correo@ejemplo.com"></label>
+      <label style="margin-top:8px">Correo del cumpleañero (obligatorio: se le envía su QR gratis; no se guarda)<input id="ce" type="email" required placeholder="correo@ejemplo.com"></label>
       <button class="p" id="cv" style="width:100%;padding:14px">Crear cumpleaños e invitación</button>
     </div>
     <h3>Cumpleaños cargados</h3>
@@ -287,15 +287,14 @@ async function crearInvitados() {
   if (nombre.length < 3) { aviso('Escribí nombre y apellido.'); return; }
   if (!/^\d{6,9}$/.test(dni)) { aviso('Revisá el DNI (6 a 9 números).'); return; }
   if (cant < 1 || cant > 10) { aviso('La cantidad va de 1 a 10.'); return; }
-  if (correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { aviso('Revisá el correo, o dejalo vacío.'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { aviso('El correo es obligatorio: escribilo bien, ahí se envía el QR.'); return; }
   if (!confirm('¿Crear ' + cant + ' entrada(s) gratis (' + (motivo === 'sorteo' ? 'sorteo' : 'acceso gratis') + ') para ' + nombre + '?')) return;
   const ya = await getDocs(query(collection(db, 'entradas'), where('dni', '==', dni)));
   let n = 0; ya.forEach(d => { const k = parseInt(d.id.split('_')[1], 10); if (k >= n) n = k + 1; });
   const ids = Array.from({ length: cant }, (_, i) => dni + '_' + (n + i)), b = writeBatch(db);
   ids.forEach(id => b.set(doc(db, 'entradas', id), { origen: 'invitado', dni, nombre, tanda: 'Invitado', motivo, ingreso: false, hora: '', creado: serverTimestamp() }));
   await b.commit(); $('in').value = ''; $('id').value = ''; $('ic').value = 1; $('ie').value = '';
-  if (correo) { try { await enviar({ correo, nombre, tipo: motivo }, ids, false); aviso('✓ Invitación creada y QR enviado a ' + correo); } catch (e) { aviso('Invitación creada, pero el email falló: ' + e.message + '. Anulala y volvé a crearla.'); } }
-  else aviso('✓ Invitación creada: ' + ids.join(', ') + ' (sin correo no se envía el QR)');
+  try { await enviar({ correo, nombre, tipo: motivo }, ids, false); aviso('✓ Invitación creada y QR enviado a ' + correo); } catch (e) { aviso('Invitación creada, pero el email falló: ' + e.message + '. Anulala y volvé a crearla.'); }
 }
 $('iv').onclick = async () => { if (ocupado) return; ocupado = true; $('iv').disabled = true; try { await crearInvitados(); } catch (e) { aviso('No se pudo crear: ' + e.message); } ocupado = false; $('iv').disabled = false; };
 $('ilista').addEventListener('click', async ev => {
@@ -409,7 +408,7 @@ async function crearCumple() {
   if (!lista.length) { aviso('Adjuntá la lista de invitados (o agregalos a mano).'); return; }
   if (!validaLista()) { aviso('Hay filas con errores en la lista de invitados. Revisalas antes de crear.'); return; }
   if (lista.some(x => x.dni === dni)) { aviso('El cumpleañero está también en la lista de invitados: sacalo de la lista (él entra gratis).'); return; }
-  if (correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { aviso('Revisá el correo, o dejalo vacío.'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { aviso('El correo es obligatorio: escribilo bien, ahí se envía el QR.'); return; }
   if (!confirm('¿Crear el cumpleaños de ' + nombre + '?\nEntrada gratis para el cumpleañero. ' + lista.length + ' invitado(s) en la lista: cada uno compra su entrada en la web.')) return;
   const ya = await getDocs(query(collection(db, 'entradas'), where('dni', '==', dni)));
   let n = 0; ya.forEach(d => { const k = parseInt(d.id.split('_')[1], 10); if (k >= n) n = k + 1; });
@@ -417,8 +416,7 @@ async function crearCumple() {
   // origen 'invitado' a propósito: finanzas lo cuenta como invitado (entrada gratis) y no como venta. Los invitados NO tienen entrada acá: la compran en la web.
   await setDoc(doc(db, 'entradas', id), { origen: 'invitado', dni, nombre, tanda: 'Invitado', cumple: cid, cumpleNombre: nombre, cumpleDni: dni, cumpleLista: lista.map(x => ({ n: limpiaNom(x.nombre), d: x.dni })), ingreso: false, hora: '', creado: serverTimestamp() });
   const total = lista.length; lista = []; pintarLista(); ['cn', 'cd', 'ce'].forEach(k => $(k).value = '');
-  if (correo) { try { await enviar({ correo, nombre, tipo: 'cumple' }, [id], false); aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista) y QR del cumpleañero enviado a ' + correo); } catch (e) { aviso('Cumpleaños creado, pero el email falló: ' + e.message + '. Usá "Enviar QR al cumpleañero" en la tarjeta.'); } }
-  else aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista). Entrada del cumpleañero: ' + id + ' (sin correo no se envía el QR).');
+  try { await enviar({ correo, nombre, tipo: 'cumple' }, [id], false); aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista) y QR del cumpleañero enviado a ' + correo); } catch (e) { aviso('Cumpleaños creado, pero el email falló: ' + e.message + '. Usá "Enviar QR al cumpleañero" en la tarjeta.'); }
 }
 $('cv').onclick = async () => { if (ocupado) return; ocupado = true; $('cv').disabled = true; try { await crearCumple(); } catch (e) { aviso('No se pudo crear: ' + e.message); } ocupado = false; $('cv').disabled = false; };
 
