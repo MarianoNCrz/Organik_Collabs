@@ -424,13 +424,13 @@ $('cv').onclick = async () => { if (ocupado) return; ocupado = true; $('cv').dis
 function estadoInv(d, porDni) {
   const es = porDni[d] || [];
   if (!es.length) return { k: 'sin', t: 'Sin entrada', ing: false, tiene: false };
-  const ct = es.some(x => x.tanda === 'Tanda2CT'), st = es.some(x => x.tanda === 'Tanda2ST');
+  const ct = es.some(x => /CT$/.test(x.tanda || '')), st = es.some(x => /ST$/.test(x.tanda || ''));
   const tipo = ct && st ? 'CT y ST' : ct ? 'CT · hasta las 18 hs' : st ? 'ST' : '';
   const e = es.find(x => x.ingreso);
   return e ? { k: 'ing', t: 'Ingresó' + (e.hora ? ' ' + e.hora : ''), ing: true, tiene: true, ct, tipo } : { k: 'con', t: 'Entrada comprada' + (tipo ? ' · ' + tipo : ''), ing: false, tiene: true, ct, tipo };
 }
 function msgCT(c, ct) {
-  return 'Hola ' + (c.nombre || '').split(' ')[0] + '! Te avisamos desde Organik Collabs: estos invitados de tu cumpleaños compraron la entrada Tanda 2 CT, con ingreso únicamente hasta las 18 hs (pasado ese horario se pierde la entrada):\n' + ct.map(x => '• ' + x.n).join('\n') + '\nPor favor avisales para que lleguen a tiempo. ¡Gracias!';
+  return 'Hola ' + (c.nombre || '').split(' ')[0] + '! Te avisamos desde Organik Collabs: estos invitados de tu cumpleaños compraron una entrada CT (con tope horario), con ingreso únicamente hasta las 18 hs (pasado ese horario se pierde la entrada):\n' + ct.map(x => '• ' + x.n).join('\n') + '\nPor favor avisales para que lleguen a tiempo. ¡Gracias!';
 }
 function pintarC() {
   const cumples = invs.filter(x => x.cumple && Array.isArray(x.cumpleLista)), porDni = {};

@@ -268,7 +268,7 @@ function renderList(q) {
       <span class="bdg ${bdgCls}">${bdgTxt}</span>
       <span class="g-name">${esc(g.nombre)}</span>
       <div style="text-align:right">
-        <div class="g-sub">${g.origen==='puerta'?'Venta en puerta':'DNI '+esc(g.dni||dni)+(dni.includes('_')?' · entrada '+(parseInt(dni.split('_')[1],10)+1):'')}${g.tanda==='Tanda2CT'?' · <b>CT hasta '+TOPE_CT+' hs</b>':''}</div>
+        <div class="g-sub">${g.origen==='puerta'?'Venta en puerta':'DNI '+esc(g.dni||dni)+(dni.includes('_')?' · entrada '+(parseInt(dni.split('_')[1],10)+1):'')}${/CT$/.test(g.tanda||'')?' · <b>CT hasta '+TOPE_CT+' hs</b>':''}</div>
         ${g.hora?`<div class="g-time">${g.hora}</div>`:''}
       </div>
     </div>`;
@@ -303,7 +303,7 @@ function renderCumples(q) {
   el.innerHTML = cs.map(([cid, c]) => {
     const it = c.cumpleLista.map(g => {
       const es = porDni[g.d] || [], ing = es.find(([id, x]) => x.ingreso);
-      return { ...g, es, ing, pend: es.some(([id]) => pending.includes(id)), ct: es.some(([id, x]) => x.tanda === 'Tanda2CT') };
+      return { ...g, es, ing, pend: es.some(([id]) => pending.includes(id)), ct: es.some(([id, x]) => /CT$/.test(x.tanda || '')) };
     }).sort((a, b) => String(a.n).localeCompare(String(b.n)));
     const n = it.filter(x => x.ing).length, abierto = abiertosC.has(cid) || (qq && coincide([cid, c]));
     const cp = pending.includes(cid);
@@ -320,7 +320,7 @@ document.getElementById('cumple-list').addEventListener('click', ev => { const s
 function cumpleDe(dni) { const c = Object.values(guests).find(x => Array.isArray(x.cumpleLista) && x.cumpleLista.some(g => g.d === dni)); return c ? c.cumpleNombre || c.nombre : ''; }
 window.renderCumples = renderCumples;
 
-// ── Entradas Tanda 2 CT: tope horario ───────────────────────────────────────
+// ── Entradas CT (Tanda 2 CT y Tanda 3 CT): tope horario ───────────────────────────────────────
 // Pasada la hora tope (18 hs; hasta las 6 de la mañana) una entrada CT no ingresa sin autorización de Gabriel, Mariano, Sofía o Federico.
 const TOPE_CT = Number((window.ORGANIK.puerta || {}).topeCT) || 18;
 const AUTORIZAN = ['Gabriel', 'Mariano', 'Sofía', 'Federico'];
@@ -330,7 +330,7 @@ function retenerCT(id, g, quien) {
   const r = document.getElementById('result'); clearTimeout(r._t);
   r.style.display = 'block'; r.className = 'warn';
   r.innerHTML = `<div id="result-name" class="warn">⛔ ${esc(quien)}</div>
-    <div id="result-msg" style="font-size:14px;color:#8a4b00"><b>ENTRADA TANDA 2 CT · pasó el horario (${TOPE_CT} hs).</b><br>NO ingresa sin autorización de Gabriel, Mariano, Sofía o Federico.</div>
+    <div id="result-msg" style="font-size:14px;color:#8a4b00"><b>ENTRADA CT (con tope horario) · pasó el horario (${TOPE_CT} hs).</b><br>NO ingresa sin autorización de Gabriel, Mariano, Sofía o Federico.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${AUTORIZAN.map(n => `<button onclick="autorizarCT('${esc(id)}','${n}')" style="flex:1 1 45%;padding:10px">Autorizó ${n}</button>`).join('')}</div>
     <button onclick="document.getElementById('result').style.display='none'" style="width:100%;margin-top:6px;padding:10px">No ingresa</button>`;
 }
@@ -346,7 +346,7 @@ async function processDNI(raw) {
     const mias = Object.entries(guests).filter(([k, x]) => x.dni === id).sort((a, b) => num(a[0]) - num(b[0]));
     if (!mias.length) { showResult('DNI no encontrado', 'El DNI ' + id + ' no tiene entradas.', 'err'); return; }
     const libres = mias.filter(([k, x]) => !x.ingreso);
-    const libre = (pasoTopeCT() && libres.find(([k, x]) => x.tanda !== 'Tanda2CT')) || libres[0];   // pasadas las 18 hs usa primero una entrada que no sea CT
+    const libre = (pasoTopeCT() && libres.find(([k, x]) => !/CT$/.test(x.tanda || ''))) || libres[0];   // pasadas las 18 hs usa primero una entrada que no sea CT
     if (!libre) { showResult(mias[0][1].nombre + ' · DNI ' + id, 'Sus ' + mias.length + ' entradas ya fueron utilizadas.', 'warn'); return; }
     id = libre[0];
   }
@@ -358,7 +358,7 @@ async function processDNI(raw) {
   if (g.ingreso) { showResult(quien, 'Esta entrada ya fue utilizada — acceso denegado.', 'warn'); return; }
   let hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
   const aut = ctAuth && ctAuth.id === id ? ctAuth.quien : ''; ctAuth = null;
-  if (g.tanda === 'Tanda2CT' && pasoTopeCT() && !aut) { retenerCT(id, g, quien); return; }   // entrada CT fuera de horario: NO ingresa sin autorización
+  if (/CT$/.test(g.tanda || '') && pasoTopeCT() && !aut) { retenerCT(id, g, quien); return; }   // entrada CT fuera de horario: NO ingresa sin autorización
   if (aut) hora += ' · aut. ' + aut;
   g.ingreso = true; g.hora = hora;
   updateStats(); renderList(document.getElementById('search').value || '');

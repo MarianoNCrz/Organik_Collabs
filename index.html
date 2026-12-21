@@ -162,7 +162,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         <li>Tu pedido queda <strong>PENDIENTE</strong> hasta que verifiquemos el pago. Es normal.</li>
         <li>Tenés <strong>48 horas</strong> para transferir y enviarnos el comprobante por WhatsApp. Si no, se cancela.</li>
         <li>Verificamos pagos de 10 a 23 hs. Te enviamos las entradas por email dentro de las 12 hs del pago.</li>
-        <li><strong>Tanda 2 CT:</strong> se ingresa únicamente <strong>hasta las 18 hs</strong>. Si llegás después, perdés la entrada. Asegurate de llegar a tiempo.</li>
+        <li><strong>Entradas CT (con tope horario):</strong> se ingresa únicamente <strong>hasta las 18 hs</strong>. Si llegás después, perdés la entrada. Asegurate de llegar a tiempo.</li>
         <li>Sin devoluciones. Si se suspende el evento, tu entrada vale para una de las 3 próximas fechas. <a href="terminos.html" target="_blank" rel="noopener">Ver Términos y Condiciones</a></li></ul></div>
       <p id="resumen" class="mono" style="margin:0;color:var(--leaf)"></p>
       <div><button class="cta" type="submit">Comprar entrada ↗</button></div>
@@ -212,7 +212,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function resumir(){
     var t=elegida(),n=+q.value||1;
     btn.textContent=(n>1?'Comprar entradas':'Comprar entrada')+' ↗';
-    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':'')+(t.id==='Tanda2CT'?' · Ingreso únicamente hasta las 18 hs: pasado ese horario se pierde la entrada':''):'';
+    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':'')+(/CT$/.test(t.id)?' · Ingreso únicamente hasta las 18 hs: pasado ese horario se pierde la entrada':''):'';
   }
   function bloquear(on){
     f.classList.toggle('off',on);
