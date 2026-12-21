@@ -430,7 +430,7 @@ function estadoInv(d, porDni) {
   return e ? { k: 'ing', t: 'Ingresó' + (e.hora ? ' ' + e.hora : ''), ing: true, tiene: true, ct, tipo } : { k: 'con', t: 'Entrada comprada' + (tipo ? ' · ' + tipo : ''), ing: false, tiene: true, ct, tipo };
 }
 function msgCT(c, ct) {
-  return 'Hola ' + (c.nombre || '').split(' ')[0] + '! Te avisamos desde Organik Collabs: estos invitados de tu cumpleaños compraron una entrada CT (con tope horario), con ingreso únicamente hasta las 18 hs (pasado ese horario se pierde la entrada):\n' + ct.map(x => '• ' + x.n).join('\n') + '\nPor favor avisales para que lleguen a tiempo. ¡Gracias!';
+  return 'Hola ' + (c.nombre || '').split(' ')[0] + '! Te avisamos desde Organik Collabs: estos invitados de tu cumpleaños compraron una entrada CT (con tope horario), con ingreso únicamente hasta las 18 hs (pasado ese horario tendrán que pagar la diferencia en puerta):\n' + ct.map(x => '• ' + x.n).join('\n') + '\nPor favor avisales para que lleguen a tiempo. ¡Gracias!';
 }
 function pintarC() {
   const cumples = invs.filter(x => x.cumple && Array.isArray(x.cumpleLista)), porDni = {};

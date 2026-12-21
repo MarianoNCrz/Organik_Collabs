@@ -13,7 +13,7 @@ window.ORGANIK = {
   whatsapp: "5493814666911",            // WhatsApp de Organik (prueba): 549 + código de área + número, sin + ni espacios
   transferencia: { alias: "ORGANIK.ACCESOS", titular: "Sofia Soledad ALDERETE", cbu: "1430001713040589640019" },   // alias de prueba; titular y CBU se muestran si los completás
     maxPorPersona: 10,
-  cierreWeb: "2027-01-01T00:00:00-03:00",
+  cierreWeb: "2027-01-02T14:00:00-03:00",
   puerta: { precio: 30000, topeCT: 18 },   // topeCT: hora límite de ingreso de las entradas CT: Tanda 2 CT y Tanda 3 CT (la puerta las retiene pasada esa hora)
   tandas: [
   { id: "SuperEarly", nombre: "SuperEarly",       precio: 10000, desde: "2026-11-18T21:00:00-03:00", hasta: "2026-11-22T23:59:59.999-03:00" },
@@ -23,6 +23,7 @@ window.ORGANIK = {
   { id: "Tanda2ST",   nombre: "Tanda 2 ST · sin tope horario",         precio: 18000, desde: "2026-12-07T00:00:00-03:00", hasta: "2026-12-20T23:59:59.999-03:00" },
   { id: "Tanda3",     nombre: "Entrada tanda 3",  precio: 23000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00", oculta: true },   // ya no se vende: queda para los pedidos hechos antes de dividirla
   { id: "Tanda3CT",   nombre: "Tanda 3 CT · con tope hasta las 18 hs", precio: 18000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
-  { id: "Tanda3ST",   nombre: "Tanda 3 ST · sin tope horario",         precio: 23000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" }
+  { id: "Tanda3ST",   nombre: "Tanda 3 ST · sin tope horario",         precio: 23000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
+  { id: "Tanda4",     nombre: "Tanda 4",                               precio: 30000, desde: "2027-01-01T00:00:00-03:00", hasta: "2027-01-02T14:00:00-03:00" }
 ]
 };

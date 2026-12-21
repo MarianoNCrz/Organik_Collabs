@@ -330,7 +330,7 @@ function retenerCT(id, g, quien) {
   const r = document.getElementById('result'); clearTimeout(r._t);
   r.style.display = 'block'; r.className = 'warn';
   r.innerHTML = `<div id="result-name" class="warn">⛔ ${esc(quien)}</div>
-    <div id="result-msg" style="font-size:14px;color:#8a4b00"><b>ENTRADA CT (con tope horario) · pasó el horario (${TOPE_CT} hs).</b><br>NO ingresa sin autorización de Gabriel, Mariano, Sofía o Federico.</div>
+    <div id="result-msg" style="font-size:14px;color:#8a4b00"><b>ENTRADA CT (con tope horario) · pasó el horario (${TOPE_CT} hs).</b><br>NO ingresa sin autorización de Gabriel, Mariano, Sofía o Federico. Si se autoriza: cobrar la diferencia.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${AUTORIZAN.map(n => `<button onclick="autorizarCT('${esc(id)}','${n}')" style="flex:1 1 45%;padding:10px">Autorizó ${n}</button>`).join('')}</div>
     <button onclick="document.getElementById('result').style.display='none'" style="width:100%;margin-top:6px;padding:10px">No ingresa</button>`;
 }

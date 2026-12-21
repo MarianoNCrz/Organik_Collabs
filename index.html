@@ -162,7 +162,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         <li>Tu pedido queda <strong>PENDIENTE</strong> hasta que verifiquemos el pago. Es normal.</li>
         <li>Tenés <strong>48 horas</strong> para transferir y enviarnos el comprobante por WhatsApp. Si no, se cancela.</li>
         <li>Verificamos pagos de 10 a 23 hs. Te enviamos las entradas por email dentro de las 12 hs del pago.</li>
-        <li><strong>Entradas CT (con tope horario):</strong> se ingresa únicamente <strong>hasta las 18 hs</strong>. Si llegás después, perdés la entrada. Asegurate de llegar a tiempo.</li>
+        <li id="li-ct"><strong>Entradas CT (con tope horario):</strong> se ingresa únicamente <strong>hasta las 18 hs</strong>. Si llegás después, tendrás que pagar la diferencia en puerta. Asegurate de llegar a tiempo.</li>
         <li>Sin devoluciones. Si se suspende el evento, tu entrada vale para una de las 3 próximas fechas. <a href="terminos.html" target="_blank" rel="noopener">Ver Términos y Condiciones</a></li></ul></div>
       <p id="resumen" class="mono" style="margin:0;color:var(--leaf)"></p>
       <div><button class="cta" type="submit">Comprar entrada ↗</button></div>
@@ -205,14 +205,14 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if(visibles==='AGOTADAS'||ok.classList.contains('show'))return;
     visibles='AGOTADAS';$('cf').hidden=true;f.style.display='none';$('nota-ent').style.display='none';
     var pu=(O.puerta&&O.puerta.precio)||0;
-    $('agotadas').innerHTML='<div class="mono" style="margin-bottom:12px">Entradas</div><div style="display:grid;gap:10px">'+T.map(function(t){return '<div class="tn ag"><span>'+esc(t.nombre)+'</span><b>AGOTADA</b></div>'}).join('')+'</div><div class="puerta"><div class="mono">Entradas en puerta</div><p style="margin:10px 0 0">Las entradas que queden disponibles se venderán en puerta el día del evento.</p>'+(pu?'<p class="pr">'+$$(pu)+'</p>':'')+'</div>';
+    $('agotadas').innerHTML='<div class="mono" style="margin-bottom:12px">Entradas</div><div class="puerta" style="margin-top:0"><div class="mono">Venta online finalizada</div><p style="margin:10px 0 0">Podés comprar tu entrada en la puerta.</p><p style="margin:6px 0 0">Te esperamos!!!!</p></div>';
     $('agotadas').hidden=false;
     document.querySelectorAll('a[href="#entradas"]').forEach(function(a){if(/^Comprar/.test(a.textContent))a.textContent='Entradas ↓'});
   }
   function resumir(){
     var t=elegida(),n=+q.value||1;
     btn.textContent=(n>1?'Comprar entradas':'Comprar entrada')+' ↗';
-    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':'')+(/CT$/.test(t.id)?' · Ingreso únicamente hasta las 18 hs: pasado ese horario se pierde la entrada':''):'';
+    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':'')+(/CT$/.test(t.id)?' · Ingreso únicamente hasta las 18 hs: pasado ese horario tendrás que pagar la diferencia en puerta':''):'';
   }
   function bloquear(on){
     f.classList.toggle('off',on);
@@ -221,6 +221,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function dibujar(){
     if(cerrada()){agotadas();return}
     var ab=abiertas(),k=ab.map(function(t){return t.id}).join();
+    var lct=$('li-ct');if(lct)lct.hidden=!ab.some(function(t){return /CT$/.test(t.id)});
     if(k===visibles)return; visibles=k;
     if(!ab.length){box.innerHTML='<p class="mono" style="margin:0">La venta de entradas no está habilitada en este momento.</p>';bloquear(true);resumir();return}
     bloquear(false);
