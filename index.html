@@ -192,9 +192,9 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
   var $$=function(n){return '$'+Number(n).toLocaleString('es-AR')};
   // El selector muestra 1..MAX entradas; en una PROMO (pack de 4) muestra solo 1 promo = 4 entradas (una promo por cliente).
-  function llenarQ(){var t=elegida(),p=(t&&t.pack)||1,prev=q.value;q.innerHTML='';
+  function llenarQ(){var t=elegida(),p=(t&&t.pack)||1;q.innerHTML='';
     for(var i=1;i*p<=MAX&&(p===1||i<=1);i++){var o=document.createElement('option');o.value=i*p;o.textContent=p>1?(i+(i>1?' promos':' promo')+' · '+(i*p)+' entradas'):i;q.appendChild(o)}
-    if(prev&&q.querySelector('option[value="'+prev+'"]'))q.value=prev}
+    q.value=q.options[0].value}   // al cambiar de entrada siempre vuelve a 1 (evita compras con cantidad equivocada)
 
   // La apertura y el cierre de cada tanda se calculan con la hora del servidor, no la del celular.
   var desfase=0,visibles=null;
