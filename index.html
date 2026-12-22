@@ -255,8 +255,8 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     }catch(e){}
   }
   function mostrar(c,d){
-    var monto=$$(d.total)+(d.cantidad>1?' ('+d.cantidad+' × '+$$(d.precioUnitario)+')':'');
-    var msg='Hola! Te envío el comprobante de mi compra '+c+'. '+d.nombre+' · DNI '+d.dni+' · '+d.cantidad+' × '+d.tandaNombre+' · Total '+$$(d.total);
+    var promo=/^PROMO/.test(d.tandaNombre),monto=$$(d.total)+(d.cantidad>1&&!promo?' ('+d.cantidad+' × '+$$(d.precioUnitario)+')':'');
+    var msg='Hola! Te envío el comprobante de mi compra '+c+'. '+d.nombre+' · DNI '+d.dni+' · '+d.cantidad+(promo?' ('+d.tandaNombre+')':' × '+d.tandaNombre)+' · Total '+$$(d.total);
     var wa='https://wa.me/'+(O.whatsapp||'')+'?text='+encodeURIComponent(msg),tr=O.transferencia||{};
     var h='<b>¡Pedido registrado!</b><div class="pend"><strong>Todavía NO está confirmado</strong>Tu pedido está PENDIENTE. Para confirmarlo tenés que hacer 2 cosas, en las próximas 48 horas:</div>'+
       '<div class="paso"><i>1</i><div>Transferí <strong>'+$$(d.total)+'</strong>'+(tr.alias?' al alias <strong>'+esc(tr.alias)+'</strong>':'')+(tr.titular?' (titular: '+esc(tr.titular)+')':'')+(tr.cbu?'. CBU: '+esc(tr.cbu):'')+'.</div></div>'+
@@ -271,7 +271,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
   var cf=$('cf'),accion=null;
   function pedirConfirmacion(d,fn){
-    $('cfd').innerHTML='<dt>Nombre</dt><dd>'+esc(d.nombre)+'</dd><dt>DNI</dt><dd>'+esc(d.dni)+'</dd><dt>Correo</dt><dd>'+esc(d.correo)+'</dd><dt>WhatsApp</dt><dd>'+esc(d.whatsapp)+'</dd><dt>Entrada</dt><dd>'+esc(d.tandaNombre)+'</dd><dt>Cantidad</dt><dd>'+d.cantidad+'</dd><dt>Total</dt><dd>'+$$(d.total)+(d.cantidad>1?' ('+d.cantidad+' × '+$$(d.precioUnitario)+')':'')+'</dd>';
+    $('cfd').innerHTML='<dt>Nombre</dt><dd>'+esc(d.nombre)+'</dd><dt>DNI</dt><dd>'+esc(d.dni)+'</dd><dt>Correo</dt><dd>'+esc(d.correo)+'</dd><dt>WhatsApp</dt><dd>'+esc(d.whatsapp)+'</dd><dt>Entrada</dt><dd>'+esc(d.tandaNombre)+'</dd><dt>Cantidad</dt><dd>'+d.cantidad+'</dd><dt>Total</dt><dd>'+$$(d.total)+(d.cantidad>1&&!/^PROMO/.test(d.tandaNombre)?' ('+d.cantidad+' × '+$$(d.precioUnitario)+')':'')+'</dd>';
     accion=fn; cf.hidden=false; $('cf-si').focus();
   }
   $('cf-si').addEventListener('click',function(){cf.hidden=true;var a=accion;accion=null;if(a)a()});
