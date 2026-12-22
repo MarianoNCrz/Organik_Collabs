@@ -24,6 +24,8 @@ window.ORGANIK = {
   { id: "Tanda3",     nombre: "Entrada tanda 3",  precio: 23000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00", oculta: true },   // ya no se vende: queda para los pedidos hechos antes de dividirla
   { id: "Tanda3CT",   nombre: "Tanda 3 CT · con tope hasta las 18 hs", precio: 18000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
   { id: "Tanda3ST",   nombre: "Tanda 3 ST · sin tope horario",         precio: 23000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
+  // PROMO: pagan 3, entran 4 = $69.000 por 4 entradas (4 × $17.250). "pack" = entradas por promo. Sin tope horario.
+  { id: "Promo3x4",   nombre: "PROMO · Pagan 3, Entran 4",             precio: 17250, pack: 4, desde: "2026-12-22T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
   { id: "Tanda4",     nombre: "Tanda 4",                               precio: 30000, desde: "2027-01-01T00:00:00-03:00", hasta: "2027-01-02T14:00:00-03:00" }
 ]
 };

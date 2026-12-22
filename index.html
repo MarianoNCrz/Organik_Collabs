@@ -191,13 +191,17 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   var f=$('f'),err=$('err'),ok=$('ok'),btn=f.querySelector('button'),q=$('q'),box=$('tandas'),res=$('resumen');
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
   var $$=function(n){return '$'+Number(n).toLocaleString('es-AR')};
-  for(var i=1;i<=MAX;i++){var o=document.createElement('option');o.value=i;o.textContent=i;q.appendChild(o)}
+  // El selector muestra 1..MAX entradas; en una PROMO (pack de 4) muestra solo 1 promo = 4 entradas (una promo por cliente).
+  function llenarQ(){var t=elegida(),p=(t&&t.pack)||1,prev=q.value;q.innerHTML='';
+    for(var i=1;i*p<=MAX&&(p===1||i<=1);i++){var o=document.createElement('option');o.value=i*p;o.textContent=p>1?(i+(i>1?' promos':' promo')+' · '+(i*p)+' entradas'):i;q.appendChild(o)}
+    if(prev&&q.querySelector('option[value="'+prev+'"]'))q.value=prev}
 
   // La apertura y el cierre de cada tanda se calculan con la hora del servidor, no la del celular.
   var desfase=0,visibles=null;
   var ahora=function(){return Date.now()+desfase};
   var abiertas=function(){return T.filter(function(t){return ahora()>=Date.parse(t.desde)&&ahora()<=Date.parse(t.hasta)})};
   var elegida=function(){var r=f.querySelector('input[name=tanda]:checked');return r?T.filter(function(t){return t.id===r.value})[0]:null};
+  llenarQ();
 
   var cierre=Date.parse(O.cierreWeb||'2100-01-01T00:00:00-03:00');
   function cerrada(){return ahora()>=cierre}
@@ -212,7 +216,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function resumir(){
     var t=elegida(),n=+q.value||1;
     btn.textContent=(n>1?'Comprar entradas':'Comprar entrada')+' ↗';
-    res.textContent=t?'Total: '+$$(t.precio*n)+(n>1?' ('+n+' × '+$$(t.precio)+')':'')+(/CT$/.test(t.id)?' · Ingreso únicamente hasta las 18 hs: pasado ese horario tendrás que pagar la diferencia en puerta':''):'';
+    res.textContent=t?'Total: '+$$(t.precio*n)+(t.pack?' ('+n+' entradas · pagás '+(n-n/t.pack)+')':n>1?' ('+n+' × '+$$(t.precio)+')':'')+(/CT$/.test(t.id)?' · Ingreso únicamente hasta las 18 hs: pasado ese horario tendrás que pagar la diferencia en puerta':''):'';
   }
   function bloquear(on){
     f.classList.toggle('off',on);
@@ -225,10 +229,10 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if(k===visibles)return; visibles=k;
     if(!ab.length){box.innerHTML='<p class="mono" style="margin:0">La venta de entradas no está habilitada en este momento.</p>';bloquear(true);resumir();return}
     bloquear(false);
-    box.innerHTML=ab.map(function(t){return '<label class="tn" for="t_'+t.id+'"><span><input type="radio" name="tanda" id="t_'+t.id+'" value="'+t.id+'"'+(ab.length===1?' checked':'')+'>'+esc(t.nombre)+'</span><b>'+$$(t.precio)+'</b></label>'}).join('');
-    resumir();
+    box.innerHTML=ab.map(function(t){return '<label class="tn" for="t_'+t.id+'"><span><input type="radio" name="tanda" id="t_'+t.id+'" value="'+t.id+'"'+(ab.length===1?' checked':'')+'>'+esc(t.nombre)+'</span><b>'+$$(t.precio*(t.pack||1))+'</b></label>'}).join('');
+    llenarQ();resumir();
   }
-  f.addEventListener('change',resumir);
+  f.addEventListener('change',function(e){if(e.target&&e.target.name==='tanda')llenarQ();resumir()});
   fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){var d=r.headers.get('Date');if(d)desfase=Date.parse(d)-Date.now()}).catch(function(){}).then(function(){dibujar();setInterval(dibujar,15000)});
 
   function nuevoCodigo(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(6)),s='OC-';for(var i=0;i<6;i++)s+=a[r[i]%a.length];return s}
