@@ -308,7 +308,7 @@ function renderCumples(q) {
     const n = it.filter(x => x.ing).length, abierto = abiertosC.has(cid) || (qq && coincide([cid, c]));
     const cp = pending.includes(cid);
     return `<details class="cum" data-c="${esc(cid)}" ${abierto ? 'open' : ''}>
-      <summary><span class="g-name">${esc(c.nombre)}</span>${bdg(n === it.length ? 'in' : 'out', n + ' de ' + it.length)}</summary>
+      <summary><span class="g-name">${esc(c.nombre)}</span>${it.length ? bdg(n === it.length ? 'in' : 'out', n + ' de ' + it.length) : bdg('out', 'Sin lista')}</summary>
       ${fila(c.nombre, c.dni, c.ingreso ? (cp ? 'pending-sync' : 'in') : '', bdg(c.ingreso ? (cp ? 'sync' : 'in') : 'out', c.ingreso ? (cp ? 'Pendiente sync' : 'Ingresó') : 'Pendiente'), c.hora, ' · cumpleañero (gratis)')}
       ${it.map(x => x.ing ? fila(x.n, x.d, x.pend ? 'pending-sync' : 'in', bdg(x.pend ? 'sync' : 'in', x.pend ? 'Pendiente sync' : 'Ingresó'), x.ing[1].hora, x.ct ? ' · CT' : '')
         : fila(x.n, x.d, '', x.es.length ? bdg('out', 'Pendiente') : '<span class="bdg" style="background:#fdecea;color:#c62828">Sin entrada</span>', '', x.es.length ? ' · entrada comprada' + (x.ct ? ' · <b>CT hasta ' + TOPE_CT + ' hs</b>' : '') : '')).join('')}

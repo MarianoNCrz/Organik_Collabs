@@ -68,19 +68,20 @@ body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:h
   <div id="t-cum" hidden>
     <div class="st"><div><b id="c1">0</b>Cumpleaños</div><div><b id="c2">0</b>Invitados</div><div><b id="c3">0</b>Con entrada</div><div><b id="c4">0</b>Ya ingresaron</div></div>
     <div class="o">
-      <div class="t"><span>Nuevo cumpleaños</span></div>
+      <div class="t"><span id="ctit">Nuevo cumpleaños</span></div>
       <label>Nombre y apellido del cumpleañero<input id="cn" placeholder="Nombre y apellido"></label>
       <div class="g2"><label>DNI del cumpleañero<input id="cd" inputmode="numeric" maxlength="9" placeholder="Sin puntos"></label><label>Cantidad de invitados<input id="cc" type="number" value="0" readonly></label></div>
-      <label>Lista de invitados prevista por el cliente (CSV o Excel)<input id="cf" type="file" accept=".csv,.txt,.xlsx,.xls"></label>
-      <div class="ayuda">Dos columnas: Nombre y Apellido, y DNI. <a id="cplantilla">Bajar plantilla</a>. Solo el cumpleañero entra gratis: cada invitado compra su entrada en la web con su DNI y la puerta lo reconoce por el DNI.</div>
+      <label>Lista de invitados prevista por el cliente (opcional: CSV o Excel)<input id="cf" type="file" accept=".csv,.txt,.xlsx,.xls"></label>
+      <div class="ayuda">Dos columnas: Nombre y Apellido, y DNI. <a id="cplantilla">Bajar plantilla</a>. Solo el cumpleañero entra gratis: cada invitado compra su entrada en la web con su DNI y la puerta lo reconoce por el DNI. <b>La lista es opcional</b>: podés crear el cumpleaños y enviar el QR sin lista, y cargarla después desde la tarjeta con "Cargar lista".</div>
       <div id="lbox" hidden>
         <div class="t"><span>Lista de invitados</span></div>
         <table><tbody id="ltab"></tbody></table>
         <div id="lerr"></div>
         <button id="cadd" type="button">+ Agregar invitado</button>
       </div>
-      <label style="margin-top:8px">Correo del cumpleañero (obligatorio: se le envía su QR gratis; no se guarda)<input id="ce" type="email" required placeholder="correo@ejemplo.com"></label>
+      <label id="cel" style="margin-top:8px">Correo del cumpleañero (obligatorio: se le envía su QR gratis; no se guarda)<input id="ce" type="email" required placeholder="correo@ejemplo.com"></label>
       <button class="p" id="cv" style="width:100%;padding:14px">Crear cumpleaños e invitación</button>
+      <button type="button" id="ccan" hidden style="width:100%;padding:12px;margin-top:8px">Cancelar</button>
     </div>
     <h3>Cumpleaños cargados</h3>
     <div id="clista"></div>
@@ -307,7 +308,7 @@ $('ilista').addEventListener('click', async ev => {
 });
 // ---------- Cumpleaños (lista de invitados por cumpleañero) ----------
 const MAX_LISTA = 300;   // un lote de Firestore admite hasta 500 escrituras
-let lista = [], abiertos = new Set();
+let lista = [], abiertos = new Set(), editCumple = null;   // editCumple: id del cumpleaños al que se le está cargando la lista
 const limpiaDni = v => String(v ?? '').replace(/\D/g, '');
 const limpiaNom = v => String(v ?? '').trim().replace(/\s+/g, ' ');
 
@@ -372,11 +373,11 @@ function validaLista() {
   const e = $('lerr');
   if (!lista.length) { e.textContent = ''; e.className = ''; }
   else if (malas) { e.textContent = 'Revisá ' + malas + ' fila(s) marcadas en rojo: nombre de al menos 3 letras y DNI de 6 a 9 números, sin repetir.'; e.className = 'er'; }
-  else { e.textContent = '✓ ' + lista.length + ' invitados listos para crear.'; e.className = 'ok'; }
+  else { e.textContent = '✓ ' + lista.length + ' invitados listos.'; e.className = 'ok'; }
   return malas === 0 && lista.length > 0;
 }
 function pintarLista() {
-  $('lbox').hidden = !lista.length;
+  $('lbox').hidden = !lista.length && !editCumple;
   $('ltab').innerHTML = lista.map((x, i) => `<tr><td>${i + 1}</td><td><input data-i="${i}" data-k="nombre" placeholder="Nombre y Apellido" value="${esc(x.nombre)}"></td><td><input data-i="${i}" data-k="dni" placeholder="DNI" inputmode="numeric" value="${esc(x.dni)}"></td><td><button type="button" data-q="${i}" title="Quitar">✕</button></td></tr>`).join('');
   validaLista();
 }
@@ -401,22 +402,38 @@ $('cplantilla').onclick = () => {
   a.download = 'plantilla_invitados_cumpleanos.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
 
+function salirEdicion() {
+  editCumple = null; $('ctit').textContent = 'Nuevo cumpleaños'; $('cn').readOnly = false; $('cd').readOnly = false; $('cel').style.display = ''; $('ccan').hidden = true;
+  $('cv').textContent = 'Crear cumpleaños e invitación'; lista = []; pintarLista(); ['cn', 'cd', 'ce'].forEach(k => $(k).value = '');
+}
+$('ccan').onclick = () => salirEdicion();
+// Cargar o reemplazar la lista de invitados de un cumpleaños que ya existe (el cumpleañero ya tiene su QR)
+async function guardarLista() {
+  const x = invs.find(y => y.id === editCumple);
+  if (!x) { aviso('No encontré ese cumpleaños. Puede que ya se haya anulado.'); salirEdicion(); return; }
+  if (!lista.length) { aviso('Cargá al menos un invitado (archivo o a mano).'); return; }
+  if (!validaLista()) { aviso('Hay filas con errores en la lista de invitados. Revisalas antes de guardar.'); return; }
+  if (lista.some(g => g.dni === x.dni)) { aviso('El cumpleañero está también en la lista de invitados: sacalo de la lista (él entra gratis).'); return; }
+  if (!confirm('¿Guardar la lista de ' + x.nombre + '?\n' + lista.length + ' invitado(s). Reemplaza la lista anterior; las entradas que ya compraron no se tocan.')) return;
+  await updateDoc(doc(db, 'entradas', x.id), { cumpleLista: lista.map(g => ({ n: limpiaNom(g.nombre), d: g.dni })) });
+  const n = lista.length; salirEdicion(); aviso('✓ Lista guardada: ' + n + ' invitados.');
+}
 async function crearCumple() {
+  if (editCumple) { await guardarLista(); return; }
   const nombre = limpiaNom($('cn').value), dni = limpiaDni($('cd').value), correo = $('ce').value.trim().toLowerCase();
   if (nombre.length < 3) { aviso('Escribí nombre y apellido del cumpleañero.'); return; }
   if (!/^\d{6,9}$/.test(dni)) { aviso('Revisá el DNI del cumpleañero (6 a 9 números).'); return; }
-  if (!lista.length) { aviso('Adjuntá la lista de invitados (o agregalos a mano).'); return; }
-  if (!validaLista()) { aviso('Hay filas con errores en la lista de invitados. Revisalas antes de crear.'); return; }
+  if (lista.length && !validaLista()) { aviso('Hay filas con errores en la lista de invitados. Revisalas antes de crear.'); return; }
   if (lista.some(x => x.dni === dni)) { aviso('El cumpleañero está también en la lista de invitados: sacalo de la lista (él entra gratis).'); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { aviso('El correo es obligatorio: escribilo bien, ahí se envía el QR.'); return; }
-  if (!confirm('¿Crear el cumpleaños de ' + nombre + '?\nEntrada gratis para el cumpleañero. ' + lista.length + ' invitado(s) en la lista: cada uno compra su entrada en la web.')) return;
+  if (!confirm('¿Crear el cumpleaños de ' + nombre + '?\nEntrada gratis para el cumpleañero. ' + (lista.length ? lista.length + ' invitado(s) en la lista: cada uno compra su entrada en la web.' : 'Sin lista de invitados por ahora: se puede cargar después desde la tarjeta.'))) return;
   const ya = await getDocs(query(collection(db, 'entradas'), where('dni', '==', dni)));
   let n = 0; ya.forEach(d => { const k = parseInt(d.id.split('_')[1], 10); if (k >= n) n = k + 1; });
   const cid = 'CU-' + Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''), id = dni + '_' + n;
   // origen 'invitado' a propósito: finanzas lo cuenta como invitado (entrada gratis) y no como venta. Los invitados NO tienen entrada acá: la compran en la web.
   await setDoc(doc(db, 'entradas', id), { origen: 'invitado', dni, nombre, tanda: 'Invitado', cumple: cid, cumpleNombre: nombre, cumpleDni: dni, cumpleLista: lista.map(x => ({ n: limpiaNom(x.nombre), d: x.dni })), ingreso: false, hora: '', creado: serverTimestamp() });
   const total = lista.length; lista = []; pintarLista(); ['cn', 'cd', 'ce'].forEach(k => $(k).value = '');
-  try { await enviar({ correo, nombre, tipo: 'cumple' }, [id], false); aviso('✓ Cumpleaños creado (' + total + ' invitados en la lista) y QR del cumpleañero enviado a ' + correo); } catch (e) { aviso('Cumpleaños creado, pero el email falló: ' + e.message + '. Usá "Enviar QR al cumpleañero" en la tarjeta.'); }
+  try { await enviar({ correo, nombre, tipo: 'cumple' }, [id], false); aviso('✓ Cumpleaños creado (' + (total ? total + ' invitados en la lista' : 'sin lista por ahora') + ') y QR del cumpleañero enviado a ' + correo); } catch (e) { aviso('Cumpleaños creado, pero el email falló: ' + e.message + '. Usá "Enviar QR al cumpleañero" en la tarjeta.'); }
 }
 $('cv').onclick = async () => { if (ocupado) return; ocupado = true; $('cv').disabled = true; try { await crearCumple(); } catch (e) { aviso('No se pudo crear: ' + e.message); } ocupado = false; $('cv').disabled = false; };
 
@@ -441,14 +458,14 @@ function pintarC() {
     const it = c.cumpleLista.map(g => ({ ...g, e: estadoInv(g.d, porDni) })).sort((a, b) => String(a.n).localeCompare(b.n));
     const con = it.filter(x => x.e.tiene).length, ing = it.filter(x => x.e.ing).length;
     nInv += it.length; nCon += con; nIng += ing;
-    return `<div class="o"><div class="t"><span>${esc(c.nombre)}</span><span class="b ${ing === it.length ? 'Pagado' : 'Pendiente'}">${ing} de ${it.length} ingresaron</span></div>
+    return `<div class="o"><div class="t"><span>${esc(c.nombre)}</span><span class="b ${it.length && ing === it.length ? 'Pagado' : 'Pendiente'}">${it.length ? ing + ' de ' + it.length + ' ingresaron' : 'Sin lista cargada'}</span></div>
       <div class="m">DNI ${esc(c.dni)} · ${esc(c.cumple)} · su entrada (gratis): ${c.ingreso ? 'ingresó' + (c.hora ? ' ' + esc(c.hora) : '') : 'sin ingresar'}</div>
-      <div class="m">Con entrada comprada: ${con} (CT: ${it.filter(x => x.e.ct).length} · ST: ${it.filter(x => x.e.tipo === 'ST').length}) · Sin entrada: ${it.length - con}</div>
+      ${it.length ? `<div class="m">Con entrada comprada: ${con} (CT: ${it.filter(x => x.e.ct).length} · ST: ${it.filter(x => x.e.tipo === 'ST').length}) · Sin entrada: ${it.length - con}</div>` : `<div class="m">Todavía no se cargó la lista de invitados. Cuando el cumpleañero la pase, tocá "Cargar lista".</div>`}
       ${it.some(x => x.e.ct) ? `<div class="m" style="color:#b26a00"><b>⚠ ${it.filter(x => x.e.ct).length} invitado(s) con entrada CT:</b> ingresan únicamente hasta las 18 hs.</div>` : ''}
-      <details class="cl" data-c="${esc(c.id)}" ${abiertos.has(c.id) ? 'open' : ''}><summary>Lista de invitados (${it.length})</summary>
+      ${it.length ? `<details class="cl" data-c="${esc(c.id)}" ${abiertos.has(c.id) ? 'open' : ''}><summary>Lista de invitados (${it.length})</summary>
         ${it.map(x => `<div class="ci"><span>${esc(x.n)} <small>· DNI ${esc(x.d)}</small></span><span class="b ${x.e.ing ? 'Pagado' : 'Pendiente'}">${esc(x.e.t)}</span></div>`).join('')}
-      </details>
-      <div class="a">${it.some(x => x.e.ct) ? `<button data-a="avisoct" data-id="${esc(c.id)}">Avisar al cumpleañero (CT)</button>` : ''}<button data-a="mail" data-id="${esc(c.id)}">Enviar QR al cumpleañero</button><button data-a="anulc" data-id="${esc(c.id)}">Anular cumpleaños</button></div></div>`;
+      </details>` : ''}
+      <div class="a"><button data-a="lista" data-id="${esc(c.id)}">${it.length ? 'Editar lista' : 'Cargar lista'}</button>${it.some(x => x.e.ct) ? `<button data-a="avisoct" data-id="${esc(c.id)}">Avisar al cumpleañero (CT)</button>` : ''}<button data-a="mail" data-id="${esc(c.id)}">Enviar QR al cumpleañero</button><button data-a="anulc" data-id="${esc(c.id)}">Anular cumpleaños</button></div></div>`;
   }).join('');
   $('c1').textContent = cs.length; $('c2').textContent = nInv; $('c3').textContent = nCon; $('c4').textContent = nIng;
   $('clista').innerHTML = html || '<p>Todavía no hay cumpleaños.</p>';
@@ -469,6 +486,11 @@ $('clista').addEventListener('click', async ev => {
       if (!correo) { /* cancelado */ }
       else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) aviso('Ese correo no parece válido.');
       else { aviso('Enviando email...'); await enviar({ correo, nombre: x.nombre, tipo: 'cumple' }, [x.id], false); aviso('✓ QR enviado a ' + correo); }
+    }
+    else if (bt.dataset.a === 'lista') {
+      editCumple = x.id; $('ctit').textContent = 'Cargar lista de invitados: ' + x.nombre; $('cn').value = x.nombre; $('cd').value = x.dni; $('cn').readOnly = true; $('cd').readOnly = true;
+      $('cel').style.display = 'none'; $('ccan').hidden = false; $('cv').textContent = 'Guardar lista de invitados';
+      lista = (x.cumpleLista || []).map(g => ({ nombre: g.n, dni: g.d })); pintarLista(); $('cn').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     else if (bt.dataset.a === 'anulc') {
       if (x.ingreso) aviso('El cumpleañero ya ingresó: no se puede anular.');
