@@ -24,13 +24,13 @@ details.cl{background:none;border:0;padding:0;margin:8px 0 0}details.cl summary{
 #lerr{font-size:13px;margin:8px 0;min-height:18px}#lerr.er{color:#c62828}#lerr.ok{color:#2e7d32}.ayuda{font-size:12px;color:#888;margin:-4px 0 8px}.ayuda a{color:#0066cc;cursor:pointer}
 @media(max-width:560px){.st{grid-template-columns:repeat(2,1fr)}}
 body.ro #rob{display:block!important}
-body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.ro #t-inv .o:has(#iv),body.ro #t-cum .o:has(#cv){display:none!important}
+body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.ro #t-inv .o:has(#iv),body.ro #t-cum .o:has(#cv){display:none!important}
 </style></head><body><div class="c">
 <div class="hd"><h1>Panel de ventas · Organik Collabs</h1><div id="who"></div></div>
 <div id="login"><p>Ingresá con una cuenta de Google autorizada.</p><button class="p" onclick="entrar()">Ingresar con Google</button></div>
 <div id="app" style="display:none">
   <div id="rob" hidden style="background:#26331f;border:1px solid #8fd14f;color:#cfe8b0;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:14px">Modo solo lectura: podés ver todo, pero no modificar ni enviar nada.</div>
-  <div class="tabs"><button class="tb on" data-t="ped">Pedidos online</button><button class="tb" data-t="pue">Venta en puerta</button><button class="tb" data-t="inv">Invitados</button><button class="tb" data-t="cum">Cumpleaños</button></div>
+  <div class="tabs"><button class="tb on" data-t="ped">Pedidos online</button><button class="tb" data-t="pue">Venta en puerta</button><button class="tb" data-t="inv">Invitados</button><button class="tb" data-t="cum">Cumpleaños</button><button class="tb" data-t="tra">Traslados</button></div>
   <div id="fin" class="m" style="font-size:12px;color:#888;margin:-4px 0 10px"></div>
   <div id="t-ped">
   <div class="st"><div><b id="s1">0</b>Pedidos</div><div><b id="s2">0</b>Pendientes</div><div><b id="s3">0</b>Entradas pagas</div><div><b id="s4">$0</b>Recaudado</div></div>
@@ -65,6 +65,23 @@ body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:h
     <h3>Invitados cargados</h3>
     <div id="ilista"></div>
   </div>
+  <div id="t-tra" hidden>
+    <div class="st"><div><b id="tr1">0</b>Lugares vendidos</div><div><b id="tr2">0</b>Cupo</div><div><b id="tr3">0</b>Disponibles</div><div><b id="tr4">$0</b>Recaudado (pagado)</div></div>
+    <div class="st"><div><b id="tr5">0</b>Ida 17:00 hs</div><div><b id="tr6">0</b>Vuelta 2:00 hs</div><div><b id="tr7">0</b>Vuelta 5:00 hs</div><div><b id="tr8">0</b>Pedidos pendientes</div></div>
+    <div class="o" id="tcupo-box">
+      <div class="t"><span>Cupo de lugares</span></div>
+      <div id="tcfg-msg" class="m" style="margin-bottom:8px"></div>
+      <div class="g2"><label>Cupo (lugares en venta)<input id="tcupo" type="number" min="0" max="300" inputmode="numeric" value="21"></label><label>&nbsp;<button id="tcsave" type="button" class="p" style="width:100%;padding:12px">Guardar cupo</button></label></div>
+      <div class="ayuda" style="font-size:12px;color:#888;margin:6px 0">Cuando se llenan los lugares la venta se suspende sola y llega un mail. Para habilitar más (por ejemplo, al pasar de minibus a colectivo) subí el cupo acá.</div>
+      <button id="tcrec" type="button" style="width:100%;padding:10px">Recalcular lugares vendidos (si algo no cierra)</button>
+    </div>
+    <div id="tdesc" style="margin:0 0 10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tpdf" type="button" style="flex:1;padding:11px">🖨 Lista de pasajeros (imprimir / guardar PDF)</button><button id="tcsv" type="button" style="flex:1;padding:11px">⬇ Lista de pasajeros (CSV)</button></div>
+      <label style="display:block;margin-top:6px;font-size:13px"><input id="tpend" type="checkbox"> Incluir también pasajeros con pago pendiente</label>
+    </div>
+    <div class="f"><select id="tfe"><option value="">Todos</option><option>Pendiente</option><option>Pagado</option><option>Anulado</option></select><input id="tfb" placeholder="Buscar por nombre, DNI, código o correo"></div>
+    <div id="tlista"></div>
+  </div>
   <div id="t-cum" hidden>
     <div class="st"><div><b id="c1">0</b>Cumpleaños</div><div><b id="c2">0</b>Invitados</div><div><b id="c3">0</b>Con entrada</div><div><b id="c4">0</b>Ya ingresaron</div></div>
     <div class="o">
@@ -93,14 +110,14 @@ body.ro #exp,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:h
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, doc, setDoc, query, where, orderBy, onSnapshot, getDocs, writeBatch, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, doc, setDoc, query, where, orderBy, onSnapshot, getDocs, writeBatch, updateDoc, deleteDoc, serverTimestamp, increment } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const O = window.ORGANIK, app = initializeApp(O.firebase), auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $$ = n => '$' + Number(n).toLocaleString('es-AR');
 const aviso = t => { $('msg').textContent = t; };
-let pedidos = [], baja = null, ocupado = false;
+let pedidos = [], baja = null, ocupado = false, trs = [], bajaT = null, cfgT = null, bajaCfg = null;
 $('clave').value = localStorage.getItem('org_clave') || '';
 $('clave').oninput = () => localStorage.setItem('org_clave', $('clave').value);
 $('fe').onchange = $('fb').oninput = () => pintar();
@@ -118,6 +135,8 @@ onAuthStateChanged(auth, u => {
   if (bajaP) { bajaP(); bajaP = null; }
   if (bajaI) { bajaI(); bajaI = null; }
   if (bajaO) { bajaO(); bajaO = null; }
+  if (bajaT) { bajaT(); bajaT = null; }
+  if (bajaCfg) { bajaCfg(); bajaCfg = null; }
   if (u) baja = onSnapshot(query(collection(db, 'pedidos'), orderBy('creado', 'desc')),
     s => { pedidos = s.docs.map(d => ({ id: d.id, ...d.data() })); pintar(); },
     () => aviso('Esta cuenta no tiene permiso para ver los pedidos.'));
@@ -125,13 +144,24 @@ onAuthStateChanged(auth, u => {
     s => { puerta = s.docs.map(d => ({ id: d.id, ...d.data() })); pintarP(); pintarC(); }, () => {});
   if (u) bajaO = onSnapshot(query(collection(db, 'entradas'), where('origen', '==', 'online')),
     s => { onl = s.docs.map(d => ({ id: d.id, ...d.data() })); pintarC(); }, () => {});
+  if (u) bajaT = onSnapshot(collection(db, 'traslados'), s => { trs = s.docs.map(d => ({ id: d.id, ...d.data() })); pintar(); pintarT(); }, () => {});
+  if (u) bajaCfg = onSnapshot(doc(db, 'config', 'traslados'), s => { cfgT = s.exists() ? s.data() : null; pintarT(); }, () => {});
   if (u) { bajaI = onSnapshot(query(collection(db, 'entradas'), where('origen', '==', 'invitado')),
     s => { invs = s.docs.map(d => ({ id: d.id, ...d.data() })); pintarI(); pintarC(); }, () => {}); estadoFin(); }
 });
 
 function waLink(w) { let d = String(w).replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 10) d = '549' + d; return 'https://wa.me/' + d; }
 
+const trDe = id => trs.find(t => t.id === id);
+const trTxt = t => (t.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta · regreso ' + (t.vuelta === '2AM' ? '2:00' : '5:00') + ' hs') + ' · ' + t.lugares + (t.lugares > 1 ? ' lugares' : ' lugar');
+const trBloque = t => `<div class="m" style="border-left:3px solid #8fd14f;padding-left:8px;margin:6px 0">🚌 <b>Traslado</b> <span class="b ${esc(t.estado)}">${esc(t.estado)}</span>: ${esc(trTxt(t))} = <b>${$$(t.total)}</b><br>Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ')').join(' · ')}${t.estado === 'Pagado' && !t.emailEnviado ? '<br><b>email del traslado sin enviar</b>' : ''}</div>`;
+function trBotones(t, p) {   // botones del traslado dentro de la tarjeta del pedido (o de la pestaña Traslados)
+  if (t.estado === 'Pendiente') return (p && p.estado === 'Pendiente' ? '' : `<button class="p" data-a="tr_pagar" data-id="${esc(t.id)}">Marcar traslado PAGADO y enviar QR</button>`) + `<button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado</button>`;
+  if (t.estado === 'Pagado') return `<button data-a="tr_reenviar" data-id="${esc(t.id)}">${t.emailEnviado ? 'Reenviar email del traslado' : 'Reintentar envío del email del traslado'}</button><button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado / devolver</button>`;
+  return '';
+}
 function tarjeta(p) {
+  const tr = trDe(p.id);
   const t = O.tandas.find(x => x.id === p.tanda), c = p.creado && p.creado.toMillis ? p.creado.toMillis() : null, av = [];
   if (!t) av.push('Tanda desconocida');
   else {
@@ -140,14 +170,15 @@ function tarjeta(p) {
   }
   const fecha = c ? new Date(c).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '';
   let acc = '';
-  if (p.estado === 'Pendiente') acc = `<button class="p" data-a="pagar" data-id="${esc(p.id)}">Marcar PAGADO y enviar entradas</button><button data-a="anular" data-id="${esc(p.id)}">Anular</button>`;
+  if (p.estado === 'Pendiente') acc = `<button class="p" data-a="pagar" data-id="${esc(p.id)}">Marcar PAGADO y enviar entradas${tr && tr.estado === 'Pendiente' ? ' y traslado' : ''}</button><button data-a="anular" data-id="${esc(p.id)}">Anular${tr && tr.estado === 'Pendiente' ? ' (entradas y traslado)' : ''}</button>`;
   else if (p.estado === 'Pagado') acc = `<button data-a="reenviar" data-id="${esc(p.id)}">${p.emailEnviado ? 'Reenviar email' : 'Reintentar envío del email'}</button><button data-a="devolver" data-id="${esc(p.id)}">Anular / devolver</button>`;
   return `<div class="o"><div class="t"><span>${esc(p.nombre)}</span><span class="b ${esc(p.estado)}">${esc(p.estado)}</span></div>
     <div class="m">${esc(p.id)} · ${esc(fecha)} · DNI ${esc(p.dni)}</div>
     <div>${esc(p.cantidad)} × ${esc(p.tandaNombre)} = <b>${$$(p.total)}</b> · ${esc(p.metodo)}</div>
     <div class="m">${esc(p.correo)} · <a href="${esc(waLink(p.whatsapp))}" target="_blank" rel="noopener">WhatsApp ${esc(p.whatsapp)}</a></div>
     ${p.entradas ? `<div class="m">Entradas: ${esc(p.entradas.join(', '))}${p.estado === 'Pagado' && !p.emailEnviado ? ' · <b>email sin enviar</b>' : ''}</div>` : ''}
-    ${av.map(x => `<div class="w">⚠ ${esc(x)}</div>`).join('')}<div class="a">${acc}</div></div>`;
+    ${tr ? trBloque(tr) + `<div>Total del pedido (entradas + traslado): <b>${$$(p.total + tr.total)}</b></div>` : ''}
+    ${av.map(x => `<div class="w">⚠ ${esc(x)}</div>`).join('')}<div class="a">${acc}${tr ? trBotones(tr, p) : ''}</div></div>`;
 }
 
 function pintar() {
@@ -207,7 +238,8 @@ async function enviar(p, ids, marcar = true) {
 }
 
 async function pagar(p) {
-  if (!confirm(`¿Confirmás que ingresaron ${$$(p.total)} a la cuenta por ${p.nombre}?\nSe van a crear ${p.cantidad} entrada(s) y se envía el email.`)) return;
+  const tr = trDe(p.id), conTr = !!tr && tr.estado === 'Pendiente';
+  if (!confirm(`¿Confirmás que ingresaron ${$$(p.total + (conTr ? tr.total : 0))} a la cuenta por ${p.nombre}?\nSe van a crear ${p.cantidad} entrada(s)${conTr ? ' y ' + tr.lugares + ' lugar(es) de traslado' : ''} y se envían los emails.`)) return;
   aviso('Creando entradas...');
   const ya = await getDocs(query(collection(db, 'entradas'), where('dni', '==', p.dni)));
   let n = 0; ya.forEach(d => { const k = parseInt(d.id.split('_')[1], 10); if (k >= n) n = k + 1; });
@@ -218,15 +250,136 @@ async function pagar(p) {
   await b.commit();
   aviso('Entradas creadas. Enviando email...');
   await enviar(p, ids);
-  aviso('✓ Listo: ' + ids.length + ' entrada(s) enviadas a ' + p.correo);
+  if (conTr) {
+    try { await aprobarTraslado(tr); aviso('✓ Listo: ' + ids.length + ' entrada(s) y ' + tr.lugares + ' lugar(es) de traslado enviados a ' + p.correo); }
+    catch (e) { aviso('Las entradas se enviaron, pero el TRASLADO falló: ' + e.message + ' · Usá el botón del traslado para reintentar.'); }
+  } else aviso('✓ Listo: ' + ids.length + ' entrada(s) enviadas a ' + p.correo);
 }
+
+// ---------- Traslados ----------
+async function enviarTraslado(t, ids) {
+  const clave = $('clave').value;
+  if (!O.emailScriptUrl || /COMPLETAR/.test(O.emailScriptUrl) || !clave) throw new Error('falta la URL del script (config.js) o la clave (Envío de emails)');
+  let j;
+  try {
+    const r = await fetch(O.emailScriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ clave, accion: 'traslado_mail', email: t.correo, nombre: t.nombre, tipo: t.tipo, vuelta: t.vuelta, pasajeros: t.pasajeros.map((p, i) => ({ id: ids[i], n: p.n, png: qrPng(ids[i]) })) }) });
+    j = await r.json();
+  } catch (e) { throw new Error('sin conexión o URL del script incorrecta'); }
+  if (!j.ok) throw new Error(/Cantidad de QR/.test(j.error || '') ? 'al script le falta la línea traslado_mail en doPost (ver instrucciones)' : (j.error || 'error desconocido'));
+  await updateDoc(doc(db, 'traslados', t.id), { emailEnviado: true, emailEnviadoEn: serverTimestamp() });
+}
+async function aprobarTraslado(t) {
+  const ids = t.pasajeros.map((_, i) => t.id + '_' + (i + 1)), b = writeBatch(db);   // QR del pasajero: OC-XXXXXX_1, _2...
+  ids.forEach((id, i) => b.set(doc(db, 'pasajeros', id), { orden: t.id, nombre: t.pasajeros[i].n, dni: t.pasajeros[i].d, tipo: t.tipo, vuelta: t.vuelta, subioIda: false, horaIda: '', subioVuelta: false, horaVuelta: '', creado: serverTimestamp() }));
+  b.update(doc(db, 'traslados', t.id), { estado: 'Pagado', pasajeroIds: ids, emailEnviado: false, pagadoEn: serverTimestamp() });
+  await b.commit();
+  await enviarTraslado(t, ids);
+}
+async function anularTraslado(t) {   // libera los lugares y borra los pasajeros (si estaba pagado)
+  const b = writeBatch(db);
+  (t.pasajeroIds || []).forEach(id => b.delete(doc(db, 'pasajeros', id)));
+  b.update(doc(db, 'traslados', t.id), { estado: 'Anulado', pasajeroIds: [] });
+  if (cfgT) b.update(doc(db, 'config', 'traslados'), { vendidos: increment(-t.lugares) });
+  await b.commit();
+}
+async function accionTraslado(a, t) {
+  if (a === 'tr_pagar') {
+    if (!confirm(`¿Confirmás que ingresaron ${$$(t.total)} por el traslado de ${t.nombre}?\nSe envía el email con los QR de ${t.lugares} pasajero(s).`)) return;
+    aviso('Creando pasajeros y enviando email...'); await aprobarTraslado(t); aviso('✓ Traslado confirmado y email enviado a ' + t.correo);
+  } else if (a === 'tr_reenviar') { aviso('Enviando email...'); await enviarTraslado(t, t.pasajeroIds || t.pasajeros.map((_, i) => t.id + '_' + (i + 1))); aviso('✓ Email del traslado enviado a ' + t.correo); }
+  else if (a === 'tr_anular') {
+    if (!confirm('¿Anular el traslado de ' + t.nombre + ' (' + t.lugares + ' lugar(es))?\nSe liberan los lugares' + (t.estado === 'Pagado' ? ' y se borran los pasajeros del control. La devolución del dinero la hacés vos.' : '.'))) return;
+    await anularTraslado(t); aviso('Traslado anulado: lugares liberados.');
+  }
+}
+const sumaLugares = (xs) => xs.reduce((a, t) => a + (Number(t.lugares) || 0), 0);
+function pintarT() {
+  const vivos = trs.filter(t => t.estado !== 'Anulado'), pag = trs.filter(t => t.estado === 'Pagado');
+  const calc = sumaLugares(vivos), vend = cfgT ? Number(cfgT.vendidos) || 0 : calc, cupo = cfgT ? Number(cfgT.cupo) || 0 : 0;
+  $('tr1').textContent = vend; $('tr2').textContent = cfgT ? cupo : '—'; $('tr3').textContent = cfgT ? Math.max(0, cupo - vend) : '—';
+  $('tr4').textContent = $$(pag.reduce((a, t) => a + (Number(t.total) || 0), 0));
+  $('tr5').textContent = calc; $('tr6').textContent = sumaLugares(vivos.filter(t => t.vuelta === '2AM')); $('tr7').textContent = sumaLugares(vivos.filter(t => t.vuelta === '5AM'));
+  $('tr8').textContent = trs.filter(t => t.estado === 'Pendiente').length;
+  const m = $('tcfg-msg');
+  if (!cfgT) { m.innerHTML = '<b style="color:#b26a00">El contador de traslados todavía NO está activado: la tienda no muestra traslados.</b> Poné el cupo y tocá "Activar traslados".'; $('tcsave').textContent = 'Activar traslados'; }
+  else {
+    $('tcsave').textContent = 'Guardar cupo'; if (document.activeElement !== $('tcupo')) $('tcupo').value = cupo;
+    m.innerHTML = vend >= cupo ? '<b style="color:#c62828">CUPO COMPLETO: la venta está suspendida.</b>' : 'Venta abierta · quedan <b>' + (cupo - vend) + '</b> lugares.';
+    if (vend !== calc) m.innerHTML += '<br><b style="color:#b26a00">⚠ El contador dice ' + vend + ' y los pedidos suman ' + calc + ': tocá "Recalcular".</b>';
+  }
+  const e = $('tfe').value, b = $('tfb').value.toLowerCase();
+  const l = [...trs].sort((a, c) => (c.creado && c.creado.toMillis ? c.creado.toMillis() : 0) - (a.creado && a.creado.toMillis ? a.creado.toMillis() : 0))
+    .filter(t => (!e || t.estado === e) && (!b || [t.nombre, t.dni, t.id, t.correo, ...(t.pasajeros || []).map(x => x.n + ' ' + x.d)].join(' ').toLowerCase().includes(b)));
+  $('tlista').innerHTML = l.length ? l.map(t => {
+    const c = t.creado && t.creado.toMillis ? new Date(t.creado.toMillis()).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '', ped = pedidos.find(x => x.id === t.id);
+    return `<div class="o"><div class="t"><span>${esc(t.nombre)}</span><span class="b ${esc(t.estado)}">${esc(t.estado)}</span></div>
+      <div class="m">${esc(t.id)} · ${esc(c)} · DNI ${esc(t.dni)}${t.conEntrada ? (ped ? ' · con entradas: ' + esc(ped.cantidad) + ' × ' + esc(ped.tandaNombre) + ' (' + esc(ped.estado) + ')' : ' · con entradas') : ' · solo traslado'}</div>
+      <div>${esc(trTxt(t))} = <b>${$$(t.total)}</b></div>
+      <div class="m">Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ')').join(' · ')}</div>
+      <div class="m">${esc(t.correo)} · <a href="${esc(waLink(t.whatsapp))}" target="_blank" rel="noopener">WhatsApp ${esc(t.whatsapp)}</a>${t.estado === 'Pagado' && !t.emailEnviado ? ' · <b>email sin enviar</b>' : ''}</div>
+      ${t.conEntrada && t.estado === 'Pendiente' && ped && ped.estado === 'Pendiente' ? '<div class="m">Se confirma junto con las entradas desde "Pedidos online".</div>' : ''}
+      <div class="a">${trBotones(t, t.conEntrada && ped && ped.estado === 'Pendiente' ? ped : null)}</div></div>`; }).join('') : '<p>Todavía no hay pedidos de traslado.</p>';
+}
+$('tfe').onchange = $('tfb').oninput = () => pintarT();
+$('tcsave').onclick = async () => {
+  if (ocupado) return; ocupado = true;
+  try {
+    const n = parseInt($('tcupo').value, 10);
+    if (!(n >= 0 && n <= 300)) { aviso('Poné un cupo entre 0 y 300.'); }
+    else if (!cfgT) { if (confirm('¿Activar los traslados con ' + n + ' lugares?\nDesde ese momento la tienda los muestra.')) { await setDoc(doc(db, 'config', 'traslados'), { cupo: n, vendidos: sumaLugares(trs.filter(t => t.estado !== 'Anulado')) }); aviso('✓ Traslados activados con ' + n + ' lugares.'); } }
+    else if (n < (Number(cfgT.vendidos) || 0) && !confirm('El cupo (' + n + ') es menor que los lugares vendidos (' + cfgT.vendidos + '). La venta queda suspendida. ¿Seguir?')) { /* cancelado */ }
+    else if (n !== Number(cfgT.cupo)) { await updateDoc(doc(db, 'config', 'traslados'), { cupo: n }); aviso('✓ Cupo actualizado a ' + n + ' lugares.'); }
+  } catch (e) { aviso('No se pudo guardar el cupo: ' + e.message); }
+  ocupado = false;
+};
+$('tcrec').onclick = async () => {
+  if (ocupado) return; ocupado = true;
+  try {
+    if (!cfgT) aviso('Primero activá los traslados.');
+    else { const v = sumaLugares(trs.filter(t => t.estado !== 'Anulado')); if (confirm('Los pedidos suman ' + v + ' lugares (el contador dice ' + cfgT.vendidos + ').\n¿Dejar el contador en ' + v + '?')) { await updateDoc(doc(db, 'config', 'traslados'), { vendidos: v }); aviso('✓ Contador actualizado: ' + v + ' lugares.'); } }
+  } catch (e) { aviso('No se pudo: ' + e.message); }
+  ocupado = false;
+};
+$('tlista').addEventListener('click', async ev => {
+  const bt = ev.target.closest('button[data-a]'); if (!bt || ocupado) return; const t = trs.find(x => x.id === bt.dataset.id); if (!t) return;
+  ocupado = true; bt.disabled = true;
+  try { await accionTraslado(bt.dataset.a, t); } catch (e) { aviso('No se pudo completar: ' + e.message); }
+  ocupado = false; bt.disabled = false;
+});
+// Lista de pasajeros: por tramo (ida 17:00 · vuelta 2 AM · vuelta 5 AM), para imprimir/guardar PDF o bajar en CSV
+function pasajerosLista() {
+  const inc = $('tpend').checked, out = [];
+  trs.filter(t => t.estado === 'Pagado' || (inc && t.estado === 'Pendiente')).forEach(t => (t.pasajeros || []).forEach(p => out.push({ n: p.n, d: p.d, tipo: t.tipo, vuelta: t.vuelta, orden: t.id, comprador: t.nombre, wa: t.whatsapp, correo: t.correo, estado: t.estado })));
+  return out.sort((a, b) => String(a.n).localeCompare(String(b.n), 'es'));
+}
+const TRAMOS = [['IDA · sábado 02/01 · 17:00 hs · Plaza Independencia', x => true], ['VUELTA · domingo 03/01 · 02:00 hs', x => x.vuelta === '2AM'], ['VUELTA · domingo 03/01 · 05:00 hs', x => x.vuelta === '5AM']];
+$('tpdf').onclick = () => {
+  const ps = pasajerosLista(); if (!ps.length) { aviso('Todavía no hay pasajeros para la lista.'); return; }
+  const fecha = new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+  const sec = TRAMOS.map(([tit, fn]) => { const xs = ps.filter(fn); return `<h2>${esc(tit)} <small>(${xs.length} pasajero${xs.length === 1 ? '' : 's'})</small></h2>` + (xs.length ? `<table><tr><th>#</th><th>Nombre y apellido</th><th>DNI</th><th>Vuelta</th><th>Pedido</th><th>WhatsApp comprador</th><th>Pago</th><th>✔</th></tr>` +
+    xs.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.n)}</td><td>${esc(x.d)}</td><td>${x.tipo === 'ida' ? 'Solo ida' : x.vuelta === '2AM' ? '2:00 hs' : '5:00 hs'}</td><td>${esc(x.orden)}</td><td>${esc(x.wa)}</td><td>${esc(x.estado)}</td><td class="ck"></td></tr>`).join('') + '</table>' : '<p>Sin pasajeros.</p>'); }).join('');
+  const w = window.open('', '_blank'); if (!w) { aviso('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página y probá de nuevo.'); return; }
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Lista de pasajeros · Organik Collabs</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px;page-break-after:avoid}h2 small{font-weight:normal;color:#555}table{border-collapse:collapse;width:100%;font-size:12px;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #999;padding:5px 7px;text-align:left}th{background:#eee}td.ck{width:28px}.sub{color:#555;font-size:12px;margin-bottom:6px}@media print{button{display:none}}</style></head><body><button onclick="window.print()" style="padding:8px 14px;margin-bottom:10px">Imprimir / Guardar como PDF</button><h1>Organik Collabs · Lista de pasajeros del traslado</h1><div class="sub">Generada el ${esc(fecha)} · ${ps.length} lugares${$('tpend').checked ? ' (incluye pagos pendientes)' : ' (solo pagos confirmados)'}</div>${sec}</body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+};
+$('tcsv').onclick = () => {
+  const ps = pasajerosLista(); if (!ps.length) { aviso('Todavía no hay pasajeros para la lista.'); return; }
+  const cab = ['Nombre y Apellido', 'DNI', 'Tramo', 'Vuelta', 'Pedido', 'Comprador', 'WhatsApp comprador', 'Correo comprador', 'Pago'];
+  const filas = ps.map(x => [x.n, x.d, x.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta', x.vuelta === '2AM' ? '2:00 hs' : x.vuelta === '5AM' ? '5:00 hs' : '', x.orden, x.comprador, x.wa, x.correo, x.estado]);
+  const csv = '\ufeff' + [cab, ...filas].map(r => r.map(csvCel).join(',')).join('\r\n');
+  const a = document.createElement('a'), d = new Date();
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'pasajeros_traslado_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.csv';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); aviso('✓ Descargado: ' + ps.length + ' pasajeros.');
+};
 
 // ---------- Venta en puerta ----------
 const precioPuerta = (O.puerta && O.puerta.precio) || 0;
 $('pp').value = precioPuerta; $('p4').textContent = $$(precioPuerta);
 document.querySelectorAll('.tb').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tb').forEach(x => x.classList.toggle('on', x === b));
-  $('t-ped').hidden = b.dataset.t !== 'ped'; $('t-pue').hidden = b.dataset.t !== 'pue'; $('t-inv').hidden = b.dataset.t !== 'inv'; $('t-cum').hidden = b.dataset.t !== 'cum';
+  $('t-ped').hidden = b.dataset.t !== 'ped'; $('t-pue').hidden = b.dataset.t !== 'pue'; $('t-inv').hidden = b.dataset.t !== 'inv'; $('t-cum').hidden = b.dataset.t !== 'cum'; $('t-tra').hidden = b.dataset.t !== 'tra';
 });
 function calcP() {
   const n = Math.max(1, Math.min(50, parseInt($('pc').value, 10) || 1)), p = parseInt($('pp').value, 10) || 0;
@@ -515,14 +668,19 @@ $('lista').addEventListener('click', async ev => {
   const p = pedidos.find(x => x.id === bt.dataset.id); if (!p) return;
   ocupado = true; bt.disabled = true;
   try {
-    if (bt.dataset.a === 'pagar') await pagar(p);
+    if (/^tr_/.test(bt.dataset.a)) { const t = trDe(p.id); if (t) await accionTraslado(bt.dataset.a, t); }
+    else if (bt.dataset.a === 'pagar') await pagar(p);
     else if (bt.dataset.a === 'reenviar') { aviso('Enviando email...'); await enviar(p, p.entradas); aviso('✓ Email enviado a ' + p.correo); }
     else if (bt.dataset.a === 'devolver') {
       if (confirm('¿Anular las entradas pagas de ' + p.nombre + ' (' + (p.entradas || []).length + ')?\nSe borran del sistema y se avisa a finanzas como anulación. La devolución del dinero la hacés vos.')) {
         const b = writeBatch(db); (p.entradas || []).forEach(id => b.delete(doc(db, 'entradas', id)));
         b.update(doc(db, 'pedidos', p.id), { estado: 'Anulado', entradas: [] }); await b.commit(); aviso('Entradas anuladas.'); }
     }
-    else if (bt.dataset.a === 'anular' && confirm('¿Anular el pedido de ' + p.nombre + '?')) { await updateDoc(doc(db, 'pedidos', p.id), { estado: 'Anulado' }); aviso('Pedido anulado.'); }
+    else if (bt.dataset.a === 'anular') {
+      const t = trDe(p.id), conTr = !!t && t.estado === 'Pendiente';
+      if (confirm('¿Anular el pedido de ' + p.nombre + '?' + (conTr ? '\nTambién se anula el traslado (' + t.lugares + ' lugar(es)) y se liberan los lugares.' : ''))) {
+        await updateDoc(doc(db, 'pedidos', p.id), { estado: 'Anulado' }); if (conTr) await anularTraslado(t); aviso('Pedido anulado.'); }
+    }
   } catch (e) { aviso('No se pudo completar: ' + e.message + (p.estado === 'Pagado' || bt.dataset.a === 'pagar' ? ' · Si las entradas ya se crearon, usá "Reintentar envío del email".' : '')); }
   ocupado = false; bt.disabled = false;
 });

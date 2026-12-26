@@ -93,6 +93,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;fo
     <button class="tab active" onclick="showTab('scan')">Escanear</button>
     <button class="tab" onclick="showTab('lista')">Invitados</button>
     <button class="tab" onclick="showTab('cumples')">Cumpleaños</button>
+    <button class="tab" onclick="showTab('tras')">Traslados</button>
     
   </div>
 
@@ -147,6 +148,33 @@ textarea{width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;fo
   <div id="panel-cumples" class="panel">
     <input type="text" id="search-c" placeholder="Buscar cumpleaños o invitado..." oninput="renderCumples(this.value)">
     <div id="cumple-list"><div class="empty">Sin cumpleaños cargados</div></div>
+  </div>
+
+  <div id="panel-tras" class="panel">
+    <div class="stats">
+      <div class="stat"><div class="stat-n" id="ts-tot">—</div><div class="stat-l">Pasajeros del tramo</div></div>
+      <div class="stat"><div class="stat-n" id="ts-in" style="color:#2e7d32">—</div><div class="stat-l">Subieron</div></div>
+      <div class="stat"><div class="stat-n" id="ts-fal">—</div><div class="stat-l">Faltan</div></div>
+    </div>
+    <select id="t-tramo" onchange="trCambioTramo()" style="width:100%;padding:12px;font-size:15px;margin-bottom:10px;border-radius:8px;border:1px solid #ccc">
+      <option value="ida">IDA · sáb 02/01 · 17:00 hs</option>
+      <option value="v2">VUELTA · 2:00 hs (dom 03/01)</option>
+      <option value="v5">VUELTA · 5:00 hs (dom 03/01)</option>
+    </select>
+    <div id="tscanner-box" style="display:none;background:#000;border-radius:10px;overflow:hidden;margin-bottom:10px;max-height:300px">
+      <video id="tvideo" autoplay playsinline muted style="width:100%;display:block"></video><canvas id="tcv" style="display:none"></canvas>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="t-btn-cam" onclick="trToggleCam()">Activar cámara</button>
+      <button onclick="trToggleManual()">Ingresar DNI</button>
+    </div>
+    <div id="t-manual" style="display:none;margin:10px 0">
+      <input type="text" id="t-dni" placeholder="DNI o código (ej. OC-ABC234_1)" autocomplete="off" style="width:100%;padding:12px;margin-bottom:8px">
+      <button class="primary" onclick="trProcesar(document.getElementById('t-dni').value)" style="width:100%">Verificar pasajero</button>
+    </div>
+    <div id="tresult" style="border-radius:10px;padding:14px 16px;margin:10px 0;display:none"></div>
+    <input type="text" id="t-search" placeholder="Buscar pasajero por nombre o DNI..." oninput="trRender()" style="margin-top:6px">
+    <div id="t-list"><div class="empty">Sin pasajeros cargados</div></div>
   </div>
 
   </div>
@@ -340,6 +368,7 @@ async function processDNI(raw) {
   let id = String(raw).trim().replace(/[\s.]/g, '');
   if (!id) return;
   document.getElementById('dni-input').value = '';
+  if (/^OC-[A-Z2-9]{6}_\d{1,2}$/i.test(id)) { showResult('Es un QR de TRASLADO', 'Usá la pestaña "Traslados" para este código.', 'warn'); return; }
   if (!/^\d{6,9}(_\d{1,2})?$/.test(id)) { showResult('Código no válido', 'No es una entrada de Organik.', 'err'); return; }
   if (!id.includes('_')) {   // DNI tipeado a mano: usa su próxima entrada sin usar
     const num = k => parseInt(k.split('_')[1], 10);
@@ -415,12 +444,86 @@ window.toggleManual = function() {
 };
 
 window.showTab = function(t) {
-  document.querySelectorAll('.tab').forEach((b,i) => b.classList.toggle('active',['scan','lista','cumples'][i]===t));
+  document.querySelectorAll('.tab').forEach((b,i) => b.classList.toggle('active',['scan','lista','cumples','tras'][i]===t));
+  if (t!=='scan' && scanning) window.toggleCam();
+  if (t!=='tras' && tScanning) window.trToggleCam();
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-'+t).classList.add('active');
   if (t==='lista') renderList('');
   if (t==='cumples') renderCumples(document.getElementById('search-c').value || '');
+  if (t==='tras') trRender();
 };
+
+// ── Traslados (pasajeros del minibus) ───────────────────────────────────────
+let pasajeros = {}, tScanning = false, tStream = null, tLoop = null, tLast = '', tLastAt = 0;
+const tramo = () => document.getElementById('t-tramo').value;
+const delTramo = (p, t) => t === 'ida' ? true : p.vuelta === (t === 'v2' ? '2AM' : '5AM');
+const subio = (p, t) => t === 'ida' ? !!p.subioIda : !!p.subioVuelta;
+const horaDe = (p, t) => t === 'ida' ? p.horaIda : p.horaVuelta;
+function tShow(name, msg, type) {
+  const r = document.getElementById('tresult'), bg = {ok:'#e8f5e9',err:'#fdecea',warn:'#fff8e1'}[type], col = {ok:'#2e7d32',err:'#c62828',warn:'#f57f17'}[type];
+  r.style.display = 'block'; r.style.background = bg;
+  r.innerHTML = '<div style="font-size:17px;font-weight:600;color:'+col+'">'+(type==='ok'?'✓ ':type==='warn'?'⚠ ':'✕ ')+esc(name)+'</div><div style="font-size:13px;color:#555;margin-top:3px">'+msg+'</div>';
+  clearTimeout(r._t); r._t = setTimeout(() => r.style.display='none', 5000);
+}
+function trRender() {
+  const t = tramo(), q = (document.getElementById('t-search').value||'').toLowerCase();
+  const todos = Object.entries(pasajeros).filter(([id,p]) => delTramo(p,t)).sort((a,b) => String(a[1].nombre).localeCompare(String(b[1].nombre),'es'));
+  const ok = todos.filter(([id,p]) => subio(p,t)).length;
+  document.getElementById('ts-tot').textContent = todos.length; document.getElementById('ts-in').textContent = ok; document.getElementById('ts-fal').textContent = todos.length - ok;
+  const l = todos.filter(([id,p]) => !q || (p.nombre+' '+p.dni+' '+id).toLowerCase().includes(q));
+  document.getElementById('t-list').innerHTML = l.length ? l.map(([id,p]) => {
+    const on = subio(p,t);
+    return '<div class="guest-item'+(on?' in':'')+'"><div style="flex:1;min-width:0"><div style="font-weight:600">'+esc(p.nombre)+'</div><div style="font-size:12px;color:#666">DNI '+esc(p.dni)+' · '+(p.tipo==='ida'?'solo ida':'vuelta '+(p.vuelta==='2AM'?'2:00':'5:00')+' hs')+(on?' · '+esc(horaDe(p,t)||''):'')+'</div></div>'+
+      (on?'<span style="color:#2e7d32;font-weight:600">Subió</span>':'<button data-id="'+esc(id)+'" onclick="trProcesar(this.dataset.id)" style="padding:8px 12px">Marcar</button>')+'</div>'; }).join('') : '<div class="empty">'+(Object.keys(pasajeros).length?'Sin resultados':'Sin pasajeros cargados (se cargan al confirmar el pago)')+'</div>';
+}
+window.trCambioTramo = trRender; window.trRender = trRender;
+function trProcesar(raw) {
+  let id = String(raw).trim().replace(/\s/g,''); if (!id) return;
+  document.getElementById('t-dni').value = '';
+  const t = tramo(), nom = {ida:'IDA 17:00',v2:'VUELTA 2:00',v5:'VUELTA 5:00'}[t];
+  if (!/^OC-[A-Z2-9]{6}_\d{1,2}$/i.test(id)) {   // DNI tipeado: toma el primer pasajero de ese DNI que falte subir en este tramo
+    const dni = id.replace(/\./g,'');
+    const mios = Object.entries(pasajeros).filter(([k,p]) => p.dni === dni).sort((a,b) => a[0].localeCompare(b[0]));
+    if (!mios.length) { tShow('DNI no encontrado', 'El DNI '+esc(dni)+' no figura en el traslado (o su pago aún no está confirmado).', 'err'); return; }
+    const sirve = mios.filter(([k,p]) => delTramo(p,t));
+    if (!sirve.length) { tShow(mios[0][1].nombre, 'No tiene lugar en este tramo ('+nom+').', 'err'); return; }
+    id = (sirve.find(([k,p]) => !subio(p,t)) || sirve[0])[0];
+  }
+  id = id.toUpperCase();
+  const p = pasajeros[id];
+  if (!p) { tShow('Pasajero no encontrado', 'El código '+esc(id)+' no está en la lista (¿pago sin confirmar o anulado?).', 'err'); return; }
+  const quien = p.nombre+' · DNI '+p.dni;
+  if (!delTramo(p,t)) { tShow(quien, 'NO tiene lugar en este tramo ('+nom+'). Su pasaje: '+(p.tipo==='ida'?'solo ida':'ida y vuelta, regreso '+(p.vuelta==='2AM'?'2:00':'5:00')+' hs')+'.', 'err'); return; }
+  if (subio(p,t)) { tShow(quien, 'Ya subió en este tramo ('+esc(horaDe(p,t)||'')+') — acceso denegado.', 'warn'); return; }
+  const hora = new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  if (t==='ida') { p.subioIda = true; p.horaIda = hora; } else { p.subioVuelta = true; p.horaVuelta = hora; }
+  trRender(); tShow(quien, 'Puede subir · '+nom+' · '+hora, 'ok');
+  const cambio = t==='ida' ? { subioIda:true, horaIda:hora } : { subioVuelta:true, horaVuelta:hora };
+  updateDoc(doc(db,'pasajeros',id), cambio).catch(() => {});   // sin await: sin internet queda en cola local y se sube solo
+}
+window.trProcesar = trProcesar;
+window.trToggleManual = function(){ const m = document.getElementById('t-manual'); m.style.display = m.style.display==='block'?'none':'block'; if (m.style.display==='block') document.getElementById('t-dni').focus(); };
+window.trToggleCam = async function() {
+  const btn = document.getElementById('t-btn-cam'), box = document.getElementById('tscanner-box');
+  if (tScanning) { tScanning = false; clearInterval(tLoop); if (tStream) tStream.getTracks().forEach(x => x.stop()); box.style.display='none'; btn.textContent='Activar cámara'; return; }
+  if (scanning) window.toggleCam();   // una sola cámara a la vez
+  try {
+    tStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
+    const v = document.getElementById('tvideo'); v.srcObject = tStream; box.style.display='block'; tScanning = true; btn.textContent='Detener cámara';
+    const cv = document.getElementById('tcv'), ctx = cv.getContext('2d');
+    tLoop = setInterval(() => {
+      if (!tScanning || !v.videoWidth) return;
+      cv.width=v.videoWidth; cv.height=v.videoHeight; ctx.drawImage(v,0,0);
+      const im = ctx.getImageData(0,0,cv.width,cv.height), c = window.jsQR && window.jsQR(im.data,im.width,im.height);
+      if (c && c.data) { const n = Date.now(); if (c.data!==tLast || n-tLastAt>3500) { tLast=c.data; tLastAt=n; trProcesar(c.data); } }
+    }, 250);
+  } catch(e) { tShow('Sin acceso a cámara','Usá el ingreso manual.','err'); }
+};
+onSnapshot(collection(db, 'pasajeros'), snap => {
+  pasajeros = {}; snap.forEach(d => { pasajeros[d.id] = d.data(); });
+  if (document.getElementById('panel-tras').classList.contains('active')) trRender();
+}, () => {});
 
 window.processDNI = processDNI;
 window.renderList = renderList;
