@@ -11,6 +11,7 @@ details{background:#fff;border:1px solid #eee;border-radius:10px;padding:10px 14
 .f{display:flex;gap:8px;margin-bottom:1rem}.f input{flex:1}
 .o{background:#fff;border:1px solid #eee;border-radius:10px;padding:14px;margin-bottom:10px;font-size:14px;line-height:1.5}
 .o .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}.o .m{color:#666;font-size:13px}
+.venc{background:#c62828;color:#fff;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;margin-left:6px;white-space:nowrap}.rest{background:#eef3ee;color:#3d5a3d;font-size:11px;padding:3px 9px;border-radius:20px;margin-left:6px;white-space:nowrap}.o.vencido{border-left:4px solid #c62828}
 .b{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}.b.Pendiente{background:#fff3cd;color:#8a6d00}.b.Pagado{background:#e8f5e9;color:#2e7d32}.b.Anulado{background:#eee;color:#888}
 .w{background:#fdecea;color:#c62828;border-radius:6px;padding:6px 10px;margin-top:8px;font-size:13px}
 .a{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#msg{font-size:14px;margin:10px 0;min-height:20px;color:#333}
@@ -35,7 +36,7 @@ body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro de
   <div id="t-ped">
   <div class="st"><div><b id="s1">0</b>Pedidos</div><div><b id="s2">0</b>Pendientes</div><div><b id="s3">0</b>Entradas pagas</div><div><b id="s4">$0</b>Recaudado</div></div>
   <details><summary>Envío de emails</summary><input type="password" id="clave" placeholder="Clave del script de email (se guarda en este navegador)"></details>
-  <div class="f"><select id="fe"><option value="">Todos</option><option>Pendiente</option><option>Pagado</option><option>Anulado</option></select><input id="fb" placeholder="Buscar por nombre, DNI, código o correo"></div>
+  <div class="f"><select id="fe"><option value="">Todos</option><option>Pendiente</option><option value="venc">⏰ Vencidos +48 hs</option><option>Pagado</option><option>Anulado</option></select><input id="fb" placeholder="Buscar por nombre, DNI, código o correo"></div>
   <button id="exp" type="button" style="width:100%;margin:0 0 10px;padding:11px">⬇ Descargar clientes (CSV: nombre, WhatsApp, DNI, ¿ya tiene entrada?)</button>
   <div id="lista"></div>
   </div>
@@ -79,7 +80,7 @@ body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro de
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tpdf" type="button" style="flex:1;padding:11px">🖨 Lista de pasajeros (imprimir / guardar PDF)</button><button id="tcsv" type="button" style="flex:1;padding:11px">⬇ Lista de pasajeros (CSV)</button></div>
       <label style="display:block;margin-top:6px;font-size:13px"><input id="tpend" type="checkbox"> Incluir también pasajeros con pago pendiente</label>
     </div>
-    <div class="f"><select id="tfe"><option value="">Todos</option><option>Pendiente</option><option>Pagado</option><option>Anulado</option></select><input id="tfb" placeholder="Buscar por nombre, DNI, código o correo"></div>
+    <div class="f"><select id="tfe"><option value="">Todos</option><option>Pendiente</option><option value="venc">⏰ Vencidos +48 hs</option><option>Pagado</option><option>Anulado</option></select><input id="tfb" placeholder="Buscar por nombre, DNI, código o correo"></div>
     <div id="tlista"></div>
   </div>
   <div id="t-cum" hidden>
@@ -155,6 +156,18 @@ function waLink(w) { let d = String(w).replace(/\D/g, '').replace(/^0+/, ''); if
 const PUNTOS = { sanmartin: 'Plaza San Martín', avellaneda: 'Parque Avellaneda', urquiza: 'Plaza Urquiza' };
 const ptoNom = id => PUNTOS[id] || '—';
 const trDe = id => trs.find(t => t.id === id);
+// Plazo de pago: 48 hs desde que se hizo el pedido. Devuelve horas transcurridas (o null si no corresponde).
+const ms = x => x && x.creado && x.creado.toMillis ? x.creado.toMillis() : null;
+const horasDesde = x => { const c = ms(x); return c ? (Date.now() - c) / 3600000 : null; };
+const esVenc = x => x.estado === 'Pendiente' && horasDesde(x) !== null && horasDesde(x) >= 48;
+const marcaPlazo = x => {
+  if (x.estado !== 'Pendiente') return '';
+  const h = horasDesde(x); if (h === null) return '';
+  if (h >= 48) { const ex = Math.floor(h - 48); return `<span class="venc">⏰ Pasaron 48 hs${ex >= 1 ? ' (hace ' + (ex >= 24 ? Math.floor(ex / 24) + ' d' : ex + ' h') + ')' : ''}</span>`; }
+  const r = Math.ceil(48 - h); return `<span class="rest">quedan ${r} h</span>`;
+};
+// un pedido (y su traslado, si tiene) está vencido si cualquiera de los dos lo está
+const pedVenc = p => esVenc(p) || (p.estado === 'Pendiente' && !!trDe(p.id) && esVenc(trDe(p.id)));
 const trTxt = t => (t.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta · regreso ' + (t.vuelta === '2AM' ? '2:00' : '5:00') + ' hs') + ' · ' + t.lugares + (t.lugares > 1 ? ' lugares' : ' lugar');
 const trBloque = t => `<div class="m" style="border-left:3px solid #8fd14f;padding-left:8px;margin:6px 0">🚌 <b>Traslado</b> <span class="b ${esc(t.estado)}">${esc(t.estado)}</span>: ${esc(trTxt(t))} = <b>${$$(t.total)}</b><br>Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ' · sube: ' + esc(ptoNom(x.p)) + ')').join(' · ')}${t.estado === 'Pagado' && !t.emailEnviado ? '<br><b>email del traslado sin enviar</b>' : ''}</div>`;
 function trBotones(t, p) {   // botones del traslado dentro de la tarjeta del pedido (o de la pestaña Traslados)
@@ -174,7 +187,7 @@ function tarjeta(p) {
   let acc = '';
   if (p.estado === 'Pendiente') acc = `<button class="p" data-a="pagar" data-id="${esc(p.id)}">Marcar PAGADO y enviar entradas${tr && tr.estado === 'Pendiente' ? ' y traslado' : ''}</button><button data-a="anular" data-id="${esc(p.id)}">Anular${tr && tr.estado === 'Pendiente' ? ' (entradas y traslado)' : ''}</button>`;
   else if (p.estado === 'Pagado') acc = `<button data-a="reenviar" data-id="${esc(p.id)}">${p.emailEnviado ? 'Reenviar email' : 'Reintentar envío del email'}</button><button data-a="devolver" data-id="${esc(p.id)}">Anular / devolver</button>`;
-  return `<div class="o"><div class="t"><span>${esc(p.nombre)}</span><span class="b ${esc(p.estado)}">${esc(p.estado)}</span></div>
+  return `<div class="o${esVenc(p) ? ' vencido' : ''}"><div class="t"><span>${esc(p.nombre)}</span><span><span class="b ${esc(p.estado)}">${esc(p.estado)}</span>${marcaPlazo(p)}</span></div>
     <div class="m">${esc(p.id)} · ${esc(fecha)} · DNI ${esc(p.dni)}</div>
     <div>${esc(p.cantidad)} × ${esc(p.tandaNombre)} = <b>${$$(p.total)}</b> · ${esc(p.metodo)}</div>
     <div class="m">${esc(p.correo)} · <a href="${esc(waLink(p.whatsapp))}" target="_blank" rel="noopener">WhatsApp ${esc(p.whatsapp)}</a></div>
@@ -188,7 +201,8 @@ function pintar() {
   $('s1').textContent = pedidos.length; $('s2').textContent = pedidos.filter(p => p.estado === 'Pendiente').length;
   $('s3').textContent = pag.reduce((a, p) => a + p.cantidad, 0); $('s4').textContent = $$(pag.reduce((a, p) => a + p.total, 0));
   const e = $('fe').value, b = $('fb').value.toLowerCase();
-  const l = pedidos.filter(p => (!e || p.estado === e) && (!b || [p.nombre, p.dni, p.id, p.correo].join(' ').toLowerCase().includes(b)));
+  const nv = pedidos.filter(esVenc).length; $('fe').options[2].textContent = '⏰ Vencidos +48 hs (' + nv + ')';
+  const l = pedidos.filter(p => (!e || (e === 'venc' ? esVenc(p) : p.estado === e)) && (!b || [p.nombre, p.dni, p.id, p.correo].join(' ').toLowerCase().includes(b)));
   $('lista').innerHTML = l.length ? l.map(tarjeta).join('') : '<p>No hay pedidos.</p>';
 }
 
@@ -311,11 +325,12 @@ function pintarT() {
     if (vend !== calc) m.innerHTML += '<br><b style="color:#b26a00">⚠ El contador dice ' + vend + ' y los pedidos suman ' + calc + ': tocá "Recalcular".</b>';
   }
   const e = $('tfe').value, b = $('tfb').value.toLowerCase();
+  $('tfe').options[2].textContent = '⏰ Vencidos +48 hs (' + trs.filter(esVenc).length + ')';
   const l = [...trs].sort((a, c) => (c.creado && c.creado.toMillis ? c.creado.toMillis() : 0) - (a.creado && a.creado.toMillis ? a.creado.toMillis() : 0))
-    .filter(t => (!e || t.estado === e) && (!b || [t.nombre, t.dni, t.id, t.correo, ...(t.pasajeros || []).map(x => x.n + ' ' + x.d)].join(' ').toLowerCase().includes(b)));
+    .filter(t => (!e || (e === 'venc' ? esVenc(t) : t.estado === e)) && (!b || [t.nombre, t.dni, t.id, t.correo, ...(t.pasajeros || []).map(x => x.n + ' ' + x.d)].join(' ').toLowerCase().includes(b)));
   $('tlista').innerHTML = l.length ? l.map(t => {
     const c = t.creado && t.creado.toMillis ? new Date(t.creado.toMillis()).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '', ped = pedidos.find(x => x.id === t.id);
-    return `<div class="o"><div class="t"><span>${esc(t.nombre)}</span><span class="b ${esc(t.estado)}">${esc(t.estado)}</span></div>
+    return `<div class="o${esVenc(t) ? ' vencido' : ''}"><div class="t"><span>${esc(t.nombre)}</span><span><span class="b ${esc(t.estado)}">${esc(t.estado)}</span>${marcaPlazo(t)}</span></div>
       <div class="m">${esc(t.id)} · ${esc(c)} · DNI ${esc(t.dni)}${t.conEntrada ? (ped ? ' · con entradas: ' + esc(ped.cantidad) + ' × ' + esc(ped.tandaNombre) + ' (' + esc(ped.estado) + ')' : ' · con entradas') : ' · solo traslado'}</div>
       <div>${esc(trTxt(t))} = <b>${$$(t.total)}</b></div>
       <div class="m">Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ' · sube: ' + esc(ptoNom(x.p)) + ')').join(' · ')}</div>
@@ -324,6 +339,7 @@ function pintarT() {
       <div class="a">${trBotones(t, t.conEntrada && ped && ped.estado === 'Pendiente' ? ped : null)}</div></div>`; }).join('') : '<p>Todavía no hay pedidos de traslado.</p>';
 }
 $('tfe').onchange = $('tfb').oninput = () => pintarT();
+setInterval(() => { if (pedidos.length || trs.length) { pintar(); pintarT(); } }, 60000);   // refresca las marcas de 48 hs cada minuto
 $('tcsave').onclick = async () => {
   if (ocupado) return; ocupado = true;
   try {
