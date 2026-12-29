@@ -11,7 +11,7 @@ details{background:#fff;border:1px solid #eee;border-radius:10px;padding:10px 14
 .f{display:flex;gap:8px;margin-bottom:1rem}.f input{flex:1}
 .o{background:#fff;border:1px solid #eee;border-radius:10px;padding:14px;margin-bottom:10px;font-size:14px;line-height:1.5}
 .o .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}.o .m{color:#666;font-size:13px}
-.venc{background:#c62828;color:#fff;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;margin-left:6px;white-space:nowrap}.rest{background:#eef3ee;color:#3d5a3d;font-size:11px;padding:3px 9px;border-radius:20px;margin-left:6px;white-space:nowrap}.o.vencido{border-left:4px solid #c62828}
+.venc{background:#c62828;color:#fff;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;margin-left:6px;white-space:nowrap}.rest{background:#eef3ee;color:#3d5a3d;font-size:11px;padding:3px 9px;border-radius:20px;margin-left:6px;white-space:nowrap}.o.vencido{border-left:4px solid #c62828}.o.sinmail{border:2px solid #c62828;background:#fff1f0}.sm{background:#c62828;color:#fff;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;margin-left:6px;white-space:nowrap}#alerta-mail{background:#c62828;color:#fff;border-radius:10px;padding:12px 14px;margin:0 0 12px;font-size:14px;font-weight:600}#alerta-mail button{background:#fff;color:#c62828;border:0;border-radius:8px;padding:8px 12px;font-weight:700;margin:6px 8px 0 0;cursor:pointer}
 .b{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}.b.Pendiente{background:#fff3cd;color:#8a6d00}.b.Pagado{background:#e8f5e9;color:#2e7d32}.b.Anulado{background:#eee;color:#888}
 .w{background:#fdecea;color:#c62828;border-radius:6px;padding:6px 10px;margin-top:8px;font-size:13px}
 .a{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#msg{font-size:14px;margin:10px 0;min-height:20px;color:#333}
@@ -25,18 +25,19 @@ details.cl{background:none;border:0;padding:0;margin:8px 0 0}details.cl summary{
 #lerr{font-size:13px;margin:8px 0;min-height:18px}#lerr.er{color:#c62828}#lerr.ok{color:#2e7d32}.ayuda{font-size:12px;color:#888;margin:-4px 0 8px}.ayuda a{color:#0066cc;cursor:pointer}
 @media(max-width:560px){.st{grid-template-columns:repeat(2,1fr)}}
 body.ro #rob{display:block!important}
-body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.ro #t-inv .o:has(#iv),body.ro #t-cum .o:has(#cv){display:none!important}
+body.ro .solo-admin,body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro details:not(.cl),body.ro #t-pue .o:has(#pv),body.ro #t-inv .o:has(#iv),body.ro #t-cum .o:has(#cv){display:none!important}
 </style></head><body><div class="c">
 <div class="hd"><h1>Panel de ventas · Organik Collabs</h1><div id="who"></div></div>
 <div id="login"><p>Ingresá con una cuenta de Google autorizada.</p><button class="p" onclick="entrar()">Ingresar con Google</button></div>
 <div id="app" style="display:none">
   <div id="rob" hidden style="background:#26331f;border:1px solid #8fd14f;color:#cfe8b0;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:14px">Modo solo lectura: podés ver todo, pero no modificar ni enviar nada.</div>
   <div class="tabs"><button class="tb on" data-t="ped">Pedidos online</button><button class="tb" data-t="pue">Venta en puerta</button><button class="tb" data-t="inv">Invitados</button><button class="tb" data-t="cum">Cumpleaños</button><button class="tb" data-t="tra">Traslados</button></div>
+  <div id="alerta-mail" hidden></div>
   <div id="fin" class="m" style="font-size:12px;color:#888;margin:-4px 0 10px"></div>
   <div id="t-ped">
   <div class="st"><div><b id="s1">0</b>Pedidos</div><div><b id="s2">0</b>Pendientes</div><div><b id="s3">0</b>Entradas pagas</div><div><b id="s4">$0</b>Recaudado</div></div>
   <details><summary>Envío de emails</summary><input type="password" id="clave" placeholder="Clave del script de email (se guarda en este navegador)"></details>
-  <div class="f"><select id="fe"><option value="">Todos</option><option>Pendiente</option><option value="venc">⏰ Vencidos +48 hs</option><option>Pagado</option><option>Anulado</option></select><input id="fb" placeholder="Buscar por nombre, DNI, código o correo"></div>
+  <div class="f"><select id="fe"><option value="">Todos</option><option>Pendiente</option><option value="venc">⏰ Vencidos +48 hs</option><option value="sinmail">✉ Email sin enviar</option><option>Pagado</option><option>Anulado</option></select><input id="fb" placeholder="Buscar por nombre, DNI, código o correo"></div>
   <button id="exp" type="button" style="width:100%;margin:0 0 10px;padding:11px">⬇ Descargar clientes (CSV: nombre, WhatsApp, DNI, ¿ya tiene entrada?)</button>
   <div id="lista"></div>
   </div>
@@ -80,7 +81,7 @@ body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro de
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tpdf" type="button" style="flex:1;padding:11px">🖨 Lista de pasajeros (imprimir / guardar PDF)</button><button id="tcsv" type="button" style="flex:1;padding:11px">⬇ Lista de pasajeros (CSV)</button></div>
       <label style="display:block;margin-top:6px;font-size:13px"><input id="tpend" type="checkbox"> Incluir también pasajeros con pago pendiente</label>
     </div>
-    <div class="f"><select id="tfe"><option value="">Todos</option><option>Pendiente</option><option value="venc">⏰ Vencidos +48 hs</option><option>Pagado</option><option>Anulado</option></select><input id="tfb" placeholder="Buscar por nombre, DNI, código o correo"></div>
+    <div class="f"><select id="tfe"><option value="">Todos</option><option>Pendiente</option><option value="venc">⏰ Vencidos +48 hs</option><option value="sinmail">✉ Email sin enviar</option><option>Pagado</option><option>Anulado</option></select><input id="tfb" placeholder="Buscar por nombre, DNI, código o correo"></div>
     <div id="tlista"></div>
   </div>
   <div id="t-cum" hidden>
@@ -160,6 +161,30 @@ const trDe = id => trs.find(t => t.id === id);
 const ms = x => x && x.creado && x.creado.toMillis ? x.creado.toMillis() : null;
 const horasDesde = x => { const c = ms(x); return c ? (Date.now() - c) / 3600000 : null; };
 const esVenc = x => x.estado === 'Pendiente' && horasDesde(x) !== null && horasDesde(x) >= 48;
+const sinMail = x => x.estado === 'Pagado' && !x.emailEnviado;
+const marcaMail = x => sinMail(x) ? '<span class="sm">✉ EMAIL SIN ENVIAR</span>' : '';
+function alertaMail() {
+  const ps = pedidos.filter(sinMail), ts = trs.filter(sinMail), n = ps.length + ts.length, el = $('alerta-mail');
+  if (!n) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = '⚠ ' + n + (n === 1 ? ' cliente pagó y NO recibió su email con los QR' : ' clientes pagaron y NO recibieron su email con los QR') + ': ' +
+    [...ps.map(p => esc(p.nombre)), ...ts.map(t => esc(t.nombre) + ' (traslado)')].slice(0, 6).join(', ') + (n > 6 ? '…' : '') +
+    '<br><button type="button" id="am-ver">Ver cuáles</button>' + '<button type="button" id="am-todos" class="solo-admin">Reintentar envío de todos</button>';
+  $('am-ver').onclick = () => { const tp = ps.length ? 'ped' : 'tra'; document.querySelector('.tb[data-t=' + tp + ']').click(); const f = $(tp === 'ped' ? 'fe' : 'tfe'); f.value = 'sinmail'; f.onchange ? f.onchange() : f.dispatchEvent(new Event('change')); };
+  $('am-todos').onclick = reintentarTodos;
+}
+async function reintentarTodos() {
+  if (ocupado) return;
+  const ps = pedidos.filter(sinMail), ts = trs.filter(sinMail);
+  if (!confirm('Se va a reenviar el email con los QR a ' + (ps.length + ts.length) + ' cliente(s) que ya pagaron. ¿Seguir?')) return;
+  ocupado = true; let ok = 0;
+  try {
+    for (const p of ps) { aviso('Enviando a ' + p.nombre + '...'); await enviar(p, p.entradas || []); ok++; }
+    for (const t of ts) { aviso('Enviando traslado a ' + t.nombre + '...'); await enviarTraslado(t, t.pasajeroIds || t.pasajeros.map((_, i) => t.id + '_' + (i + 1))); ok++; }
+    aviso('✓ Listo: ' + ok + ' email(s) enviados.');
+  } catch (e) { aviso('Se detuvo después de ' + ok + ' envío(s): ' + e.message); }
+  ocupado = false;
+}
 const marcaPlazo = x => {
   if (x.estado !== 'Pendiente') return '';
   const h = horasDesde(x); if (h === null) return '';
@@ -187,7 +212,7 @@ function tarjeta(p) {
   let acc = '';
   if (p.estado === 'Pendiente') acc = `<button class="p" data-a="pagar" data-id="${esc(p.id)}">Marcar PAGADO y enviar entradas${tr && tr.estado === 'Pendiente' ? ' y traslado' : ''}</button><button data-a="anular" data-id="${esc(p.id)}">Anular${tr && tr.estado === 'Pendiente' ? ' (entradas y traslado)' : ''}</button>`;
   else if (p.estado === 'Pagado') acc = `<button data-a="reenviar" data-id="${esc(p.id)}">${p.emailEnviado ? 'Reenviar email' : 'Reintentar envío del email'}</button><button data-a="devolver" data-id="${esc(p.id)}">Anular / devolver</button>`;
-  return `<div class="o${esVenc(p) ? ' vencido' : ''}"><div class="t"><span>${esc(p.nombre)}</span><span><span class="b ${esc(p.estado)}">${esc(p.estado)}</span>${marcaPlazo(p)}</span></div>
+  return `<div class="o${esVenc(p) ? ' vencido' : ''}${sinMail(p) || (tr && sinMail(tr)) ? ' sinmail' : ''}"><div class="t"><span>${esc(p.nombre)}</span><span><span class="b ${esc(p.estado)}">${esc(p.estado)}</span>${marcaPlazo(p)}${marcaMail(p)}${tr && sinMail(tr) ? '<span class="sm">✉ TRASLADO SIN ENVIAR</span>' : ''}</span></div>
     <div class="m">${esc(p.id)} · ${esc(fecha)} · DNI ${esc(p.dni)}</div>
     <div>${esc(p.cantidad)} × ${esc(p.tandaNombre)} = <b>${$$(p.total)}</b> · ${esc(p.metodo)}</div>
     <div class="m">${esc(p.correo)} · <a href="${esc(waLink(p.whatsapp))}" target="_blank" rel="noopener">WhatsApp ${esc(p.whatsapp)}</a></div>
@@ -201,8 +226,8 @@ function pintar() {
   $('s1').textContent = pedidos.length; $('s2').textContent = pedidos.filter(p => p.estado === 'Pendiente').length;
   $('s3').textContent = pag.reduce((a, p) => a + p.cantidad, 0); $('s4').textContent = $$(pag.reduce((a, p) => a + p.total, 0));
   const e = $('fe').value, b = $('fb').value.toLowerCase();
-  const nv = pedidos.filter(esVenc).length; $('fe').options[2].textContent = '⏰ Vencidos +48 hs (' + nv + ')';
-  const l = pedidos.filter(p => (!e || (e === 'venc' ? esVenc(p) : p.estado === e)) && (!b || [p.nombre, p.dni, p.id, p.correo].join(' ').toLowerCase().includes(b)));
+  const nv = pedidos.filter(esVenc).length; $('fe').options[2].textContent = '⏰ Vencidos +48 hs (' + nv + ')'; $('fe').options[3].textContent = '✉ Email sin enviar (' + pedidos.filter(p => sinMail(p) || (!!trDe(p.id) && sinMail(trDe(p.id)))).length + ')'; alertaMail();
+  const l = pedidos.filter(p => (!e || (e === 'venc' ? esVenc(p) : e === 'sinmail' ? (sinMail(p) || (!!trDe(p.id) && sinMail(trDe(p.id)))) : p.estado === e)) && (!b || [p.nombre, p.dni, p.id, p.correo].join(' ').toLowerCase().includes(b)));
   $('lista').innerHTML = l.length ? l.map(tarjeta).join('') : '<p>No hay pedidos.</p>';
 }
 
@@ -325,12 +350,12 @@ function pintarT() {
     if (vend !== calc) m.innerHTML += '<br><b style="color:#b26a00">⚠ El contador dice ' + vend + ' y los pedidos suman ' + calc + ': tocá "Recalcular".</b>';
   }
   const e = $('tfe').value, b = $('tfb').value.toLowerCase();
-  $('tfe').options[2].textContent = '⏰ Vencidos +48 hs (' + trs.filter(esVenc).length + ')';
+  $('tfe').options[2].textContent = '⏰ Vencidos +48 hs (' + trs.filter(esVenc).length + ')'; $('tfe').options[3].textContent = '✉ Email sin enviar (' + trs.filter(sinMail).length + ')'; alertaMail();
   const l = [...trs].sort((a, c) => (c.creado && c.creado.toMillis ? c.creado.toMillis() : 0) - (a.creado && a.creado.toMillis ? a.creado.toMillis() : 0))
-    .filter(t => (!e || (e === 'venc' ? esVenc(t) : t.estado === e)) && (!b || [t.nombre, t.dni, t.id, t.correo, ...(t.pasajeros || []).map(x => x.n + ' ' + x.d)].join(' ').toLowerCase().includes(b)));
+    .filter(t => (!e || (e === 'venc' ? esVenc(t) : e === 'sinmail' ? sinMail(t) : t.estado === e)) && (!b || [t.nombre, t.dni, t.id, t.correo, ...(t.pasajeros || []).map(x => x.n + ' ' + x.d)].join(' ').toLowerCase().includes(b)));
   $('tlista').innerHTML = l.length ? l.map(t => {
     const c = t.creado && t.creado.toMillis ? new Date(t.creado.toMillis()).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '', ped = pedidos.find(x => x.id === t.id);
-    return `<div class="o${esVenc(t) ? ' vencido' : ''}"><div class="t"><span>${esc(t.nombre)}</span><span><span class="b ${esc(t.estado)}">${esc(t.estado)}</span>${marcaPlazo(t)}</span></div>
+    return `<div class="o${esVenc(t) ? ' vencido' : ''}${sinMail(t) ? ' sinmail' : ''}"><div class="t"><span>${esc(t.nombre)}</span><span><span class="b ${esc(t.estado)}">${esc(t.estado)}</span>${marcaPlazo(t)}${marcaMail(t)}</span></div>
       <div class="m">${esc(t.id)} · ${esc(c)} · DNI ${esc(t.dni)}${t.conEntrada ? (ped ? ' · con entradas: ' + esc(ped.cantidad) + ' × ' + esc(ped.tandaNombre) + ' (' + esc(ped.estado) + ')' : ' · con entradas') : ' · solo traslado'}</div>
       <div>${esc(trTxt(t))} = <b>${$$(t.total)}</b></div>
       <div class="m">Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ' · sube: ' + esc(ptoNom(x.p)) + ')').join(' · ')}</div>
