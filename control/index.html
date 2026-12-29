@@ -157,7 +157,7 @@ textarea{width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;fo
       <div class="stat"><div class="stat-n" id="ts-fal">—</div><div class="stat-l">Faltan</div></div>
     </div>
     <select id="t-tramo" onchange="trCambioTramo()" style="width:100%;padding:12px;font-size:15px;margin-bottom:10px;border-radius:8px;border:1px solid #ccc">
-      <option value="ida">IDA · sáb 02/01 · 17:00 hs</option>
+      <option value="ida">IDA · sáb 02/01 · desde 18:00 hs</option>
       <option value="v2">VUELTA · 2:00 hs (dom 03/01)</option>
       <option value="v5">VUELTA · 5:00 hs (dom 03/01)</option>
     </select>
@@ -474,14 +474,14 @@ function trRender() {
   const l = todos.filter(([id,p]) => !q || (p.nombre+' '+p.dni+' '+id).toLowerCase().includes(q));
   document.getElementById('t-list').innerHTML = l.length ? l.map(([id,p]) => {
     const on = subio(p,t);
-    return '<div class="guest-item'+(on?' in':'')+'"><div style="flex:1;min-width:0"><div style="font-weight:600">'+esc(p.nombre)+'</div><div style="font-size:12px;color:#666">DNI '+esc(p.dni)+' · '+(p.tipo==='ida'?'solo ida':'vuelta '+(p.vuelta==='2AM'?'2:00':'5:00')+' hs')+(on?' · '+esc(horaDe(p,t)||''):'')+'</div></div>'+
+    return '<div class="guest-item'+(on?' in':'')+'"><div style="flex:1;min-width:0"><div style="font-weight:600">'+esc(p.nombre)+'</div><div style="font-size:12px;color:#666">DNI '+esc(p.dni)+(p.punto?' · sube: '+esc(({sanmartin:'Pza San Martín',avellaneda:'Pque Avellaneda',urquiza:'Pza Urquiza'})[p.punto]||''):'')+' · '+(p.tipo==='ida'?'solo ida':'vuelta '+(p.vuelta==='2AM'?'2:00':'5:00')+' hs')+(on?' · '+esc(horaDe(p,t)||''):'')+'</div></div>'+
       (on?'<span style="color:#2e7d32;font-weight:600">Subió</span>':'<button data-id="'+esc(id)+'" onclick="trProcesar(this.dataset.id)" style="padding:8px 12px">Marcar</button>')+'</div>'; }).join('') : '<div class="empty">'+(Object.keys(pasajeros).length?'Sin resultados':'Sin pasajeros cargados (se cargan al confirmar el pago)')+'</div>';
 }
 window.trCambioTramo = trRender; window.trRender = trRender;
 function trProcesar(raw) {
   let id = String(raw).trim().replace(/\s/g,''); if (!id) return;
   document.getElementById('t-dni').value = '';
-  const t = tramo(), nom = {ida:'IDA 17:00',v2:'VUELTA 2:00',v5:'VUELTA 5:00'}[t];
+  const t = tramo(), nom = {ida:'IDA 18:00',v2:'VUELTA 2:00',v5:'VUELTA 5:00'}[t];
   if (!/^OC-[A-Z2-9]{6}_\d{1,2}$/i.test(id)) {   // DNI tipeado: toma el primer pasajero de ese DNI que falte subir en este tramo
     const dni = id.replace(/\./g,'');
     const mios = Object.entries(pasajeros).filter(([k,p]) => p.dni === dni).sort((a,b) => a[0].localeCompare(b[0]));

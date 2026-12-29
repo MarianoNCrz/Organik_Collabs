@@ -67,7 +67,7 @@ body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,body.ro .a2,body.ro de
   </div>
   <div id="t-tra" hidden>
     <div class="st"><div><b id="tr1">0</b>Lugares vendidos</div><div><b id="tr2">0</b>Cupo</div><div><b id="tr3">0</b>Disponibles</div><div><b id="tr4">$0</b>Recaudado (pagado)</div></div>
-    <div class="st"><div><b id="tr5">0</b>Ida 17:00 hs</div><div><b id="tr6">0</b>Vuelta 2:00 hs</div><div><b id="tr7">0</b>Vuelta 5:00 hs</div><div><b id="tr8">0</b>Pedidos pendientes</div></div>
+    <div class="st"><div><b id="tr5">0</b>Ida 18:00 hs</div><div><b id="tr6">0</b>Vuelta 2:00 hs</div><div><b id="tr7">0</b>Vuelta 5:00 hs</div><div><b id="tr8">0</b>Pedidos pendientes</div></div>
     <div class="o" id="tcupo-box">
       <div class="t"><span>Cupo de lugares</span></div>
       <div id="tcfg-msg" class="m" style="margin-bottom:8px"></div>
@@ -125,7 +125,7 @@ $('fe').onchange = $('fb').oninput = () => pintar();
 window.entrar = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => aviso('No se pudo ingresar: ' + e.message));
 window.salir = () => signOut(auth);
 let puerta = [], bajaP = null, invs = [], bajaI = null, onl = [], bajaO = null;
-const LECTORES = ['guezga@gmail.com'];   // cuentas de solo lectura (deben coincidir con firestore.rules)
+const LECTORES = ['guezga@gmail.com', 'federsrb@gmail.com', 'agustincolombres964@gmail.com'];   // cuentas de solo lectura (deben coincidir con firestore.rules)
 onAuthStateChanged(auth, u => {
   $('login').style.display = u ? 'none' : 'block'; $('app').style.display = u ? 'block' : 'none';
   const ro = !!u && LECTORES.includes(String(u.email).toLowerCase());
@@ -152,9 +152,11 @@ onAuthStateChanged(auth, u => {
 
 function waLink(w) { let d = String(w).replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 10) d = '549' + d; return 'https://wa.me/' + d; }
 
+const PUNTOS = { sanmartin: 'Plaza San Martín', avellaneda: 'Parque Avellaneda', urquiza: 'Plaza Urquiza' };
+const ptoNom = id => PUNTOS[id] || '—';
 const trDe = id => trs.find(t => t.id === id);
 const trTxt = t => (t.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta · regreso ' + (t.vuelta === '2AM' ? '2:00' : '5:00') + ' hs') + ' · ' + t.lugares + (t.lugares > 1 ? ' lugares' : ' lugar');
-const trBloque = t => `<div class="m" style="border-left:3px solid #8fd14f;padding-left:8px;margin:6px 0">🚌 <b>Traslado</b> <span class="b ${esc(t.estado)}">${esc(t.estado)}</span>: ${esc(trTxt(t))} = <b>${$$(t.total)}</b><br>Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ')').join(' · ')}${t.estado === 'Pagado' && !t.emailEnviado ? '<br><b>email del traslado sin enviar</b>' : ''}</div>`;
+const trBloque = t => `<div class="m" style="border-left:3px solid #8fd14f;padding-left:8px;margin:6px 0">🚌 <b>Traslado</b> <span class="b ${esc(t.estado)}">${esc(t.estado)}</span>: ${esc(trTxt(t))} = <b>${$$(t.total)}</b><br>Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ' · sube: ' + esc(ptoNom(x.p)) + ')').join(' · ')}${t.estado === 'Pagado' && !t.emailEnviado ? '<br><b>email del traslado sin enviar</b>' : ''}</div>`;
 function trBotones(t, p) {   // botones del traslado dentro de la tarjeta del pedido (o de la pestaña Traslados)
   if (t.estado === 'Pendiente') return (p && p.estado === 'Pendiente' ? '' : `<button class="p" data-a="tr_pagar" data-id="${esc(t.id)}">Marcar traslado PAGADO y enviar QR</button>`) + `<button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado</button>`;
   if (t.estado === 'Pagado') return `<button data-a="tr_reenviar" data-id="${esc(t.id)}">${t.emailEnviado ? 'Reenviar email del traslado' : 'Reintentar envío del email del traslado'}</button><button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado / devolver</button>`;
@@ -263,7 +265,7 @@ async function enviarTraslado(t, ids) {
   let j;
   try {
     const r = await fetch(O.emailScriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ clave, accion: 'traslado_mail', email: t.correo, nombre: t.nombre, tipo: t.tipo, vuelta: t.vuelta, pasajeros: t.pasajeros.map((p, i) => ({ id: ids[i], n: p.n, png: qrPng(ids[i]) })) }) });
+      body: JSON.stringify({ clave, accion: 'traslado_mail', email: t.correo, nombre: t.nombre, tipo: t.tipo, vuelta: t.vuelta, pasajeros: t.pasajeros.map((p, i) => ({ id: ids[i], n: p.n, p: p.p || '', png: qrPng(ids[i]) })) }) });
     j = await r.json();
   } catch (e) { throw new Error('sin conexión o URL del script incorrecta'); }
   if (!j.ok) throw new Error(/Cantidad de QR/.test(j.error || '') ? 'al script le falta la línea traslado_mail en doPost (ver instrucciones)' : (j.error || 'error desconocido'));
@@ -271,7 +273,7 @@ async function enviarTraslado(t, ids) {
 }
 async function aprobarTraslado(t) {
   const ids = t.pasajeros.map((_, i) => t.id + '_' + (i + 1)), b = writeBatch(db);   // QR del pasajero: OC-XXXXXX_1, _2...
-  ids.forEach((id, i) => b.set(doc(db, 'pasajeros', id), { orden: t.id, nombre: t.pasajeros[i].n, dni: t.pasajeros[i].d, tipo: t.tipo, vuelta: t.vuelta, subioIda: false, horaIda: '', subioVuelta: false, horaVuelta: '', creado: serverTimestamp() }));
+  ids.forEach((id, i) => b.set(doc(db, 'pasajeros', id), { orden: t.id, nombre: t.pasajeros[i].n, dni: t.pasajeros[i].d, punto: t.pasajeros[i].p || '', tipo: t.tipo, vuelta: t.vuelta, subioIda: false, horaIda: '', subioVuelta: false, horaVuelta: '', creado: serverTimestamp() }));
   b.update(doc(db, 'traslados', t.id), { estado: 'Pagado', pasajeroIds: ids, emailEnviado: false, pagadoEn: serverTimestamp() });
   await b.commit();
   await enviarTraslado(t, ids);
@@ -316,7 +318,7 @@ function pintarT() {
     return `<div class="o"><div class="t"><span>${esc(t.nombre)}</span><span class="b ${esc(t.estado)}">${esc(t.estado)}</span></div>
       <div class="m">${esc(t.id)} · ${esc(c)} · DNI ${esc(t.dni)}${t.conEntrada ? (ped ? ' · con entradas: ' + esc(ped.cantidad) + ' × ' + esc(ped.tandaNombre) + ' (' + esc(ped.estado) + ')' : ' · con entradas') : ' · solo traslado'}</div>
       <div>${esc(trTxt(t))} = <b>${$$(t.total)}</b></div>
-      <div class="m">Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ')').join(' · ')}</div>
+      <div class="m">Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ' · sube: ' + esc(ptoNom(x.p)) + ')').join(' · ')}</div>
       <div class="m">${esc(t.correo)} · <a href="${esc(waLink(t.whatsapp))}" target="_blank" rel="noopener">WhatsApp ${esc(t.whatsapp)}</a>${t.estado === 'Pagado' && !t.emailEnviado ? ' · <b>email sin enviar</b>' : ''}</div>
       ${t.conEntrada && t.estado === 'Pendiente' && ped && ped.estado === 'Pendiente' ? '<div class="m">Se confirma junto con las entradas desde "Pedidos online".</div>' : ''}
       <div class="a">${trBotones(t, t.conEntrada && ped && ped.estado === 'Pendiente' ? ped : null)}</div></div>`; }).join('') : '<p>Todavía no hay pedidos de traslado.</p>';
@@ -347,26 +349,26 @@ $('tlista').addEventListener('click', async ev => {
   try { await accionTraslado(bt.dataset.a, t); } catch (e) { aviso('No se pudo completar: ' + e.message); }
   ocupado = false; bt.disabled = false;
 });
-// Lista de pasajeros: por tramo (ida 17:00 · vuelta 2 AM · vuelta 5 AM), para imprimir/guardar PDF o bajar en CSV
+// Lista de pasajeros: por tramo (ida 18:00 · vuelta 2 AM · vuelta 5 AM), para imprimir/guardar PDF o bajar en CSV
 function pasajerosLista() {
   const inc = $('tpend').checked, out = [];
-  trs.filter(t => t.estado === 'Pagado' || (inc && t.estado === 'Pendiente')).forEach(t => (t.pasajeros || []).forEach(p => out.push({ n: p.n, d: p.d, tipo: t.tipo, vuelta: t.vuelta, orden: t.id, comprador: t.nombre, wa: t.whatsapp, correo: t.correo, estado: t.estado })));
+  trs.filter(t => t.estado === 'Pagado' || (inc && t.estado === 'Pendiente')).forEach(t => (t.pasajeros || []).forEach(p => out.push({ n: p.n, d: p.d, p: p.p, tipo: t.tipo, vuelta: t.vuelta, orden: t.id, comprador: t.nombre, wa: t.whatsapp, correo: t.correo, estado: t.estado })));
   return out.sort((a, b) => String(a.n).localeCompare(String(b.n), 'es'));
 }
-const TRAMOS = [['IDA · sábado 02/01 · 17:00 hs · Plaza Independencia', x => true], ['VUELTA · domingo 03/01 · 02:00 hs', x => x.vuelta === '2AM'], ['VUELTA · domingo 03/01 · 05:00 hs', x => x.vuelta === '5AM']];
+const TRAMOS = [['IDA · sábado 02/01 · desde 18:00 hs · rumbo a Lo de Tino', x => true], ['VUELTA · domingo 03/01 · 02:00 hs', x => x.vuelta === '2AM'], ['VUELTA · domingo 03/01 · 05:00 hs', x => x.vuelta === '5AM']];
 $('tpdf').onclick = () => {
   const ps = pasajerosLista(); if (!ps.length) { aviso('Todavía no hay pasajeros para la lista.'); return; }
   const fecha = new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
-  const sec = TRAMOS.map(([tit, fn]) => { const xs = ps.filter(fn); return `<h2>${esc(tit)} <small>(${xs.length} pasajero${xs.length === 1 ? '' : 's'})</small></h2>` + (xs.length ? `<table><tr><th>#</th><th>Nombre y apellido</th><th>DNI</th><th>Vuelta</th><th>Pedido</th><th>WhatsApp comprador</th><th>Pago</th><th>✔</th></tr>` +
-    xs.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.n)}</td><td>${esc(x.d)}</td><td>${x.tipo === 'ida' ? 'Solo ida' : x.vuelta === '2AM' ? '2:00 hs' : '5:00 hs'}</td><td>${esc(x.orden)}</td><td>${esc(x.wa)}</td><td>${esc(x.estado)}</td><td class="ck"></td></tr>`).join('') + '</table>' : '<p>Sin pasajeros.</p>'); }).join('');
+  const sec = TRAMOS.map(([tit, fn]) => { const xs = ps.filter(fn); return `<h2>${esc(tit)} <small>(${xs.length} pasajero${xs.length === 1 ? '' : 's'})</small></h2>` + (xs.length ? `<table><tr><th>#</th><th>Nombre y apellido</th><th>DNI</th><th>Sube en</th><th>Vuelta</th><th>Pedido</th><th>WhatsApp comprador</th><th>Email comprador</th><th>Pago</th><th>✔</th></tr>` +
+    xs.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.n)}</td><td>${esc(x.d)}</td><td>${esc(ptoNom(x.p))}</td><td>${x.tipo === 'ida' ? 'Solo ida' : x.vuelta === '2AM' ? '2:00 hs' : '5:00 hs'}</td><td>${esc(x.orden)}</td><td>${esc(x.wa)}</td><td>${esc(x.correo)}</td><td>${esc(x.estado)}</td><td class="ck"></td></tr>`).join('') + '</table>' : '<p>Sin pasajeros.</p>'); }).join('');
   const w = window.open('', '_blank'); if (!w) { aviso('El navegador bloqueó la ventana. Permití las ventanas emergentes para esta página y probá de nuevo.'); return; }
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Lista de pasajeros · Organik Collabs</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px;page-break-after:avoid}h2 small{font-weight:normal;color:#555}table{border-collapse:collapse;width:100%;font-size:12px;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #999;padding:5px 7px;text-align:left}th{background:#eee}td.ck{width:28px}.sub{color:#555;font-size:12px;margin-bottom:6px}@media print{button{display:none}}</style></head><body><button onclick="window.print()" style="padding:8px 14px;margin-bottom:10px">Imprimir / Guardar como PDF</button><h1>Organik Collabs · Lista de pasajeros del traslado</h1><div class="sub">Generada el ${esc(fecha)} · ${ps.length} lugares${$('tpend').checked ? ' (incluye pagos pendientes)' : ' (solo pagos confirmados)'}</div>${sec}</body></html>`);
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
 };
 $('tcsv').onclick = () => {
   const ps = pasajerosLista(); if (!ps.length) { aviso('Todavía no hay pasajeros para la lista.'); return; }
-  const cab = ['Nombre y Apellido', 'DNI', 'Tramo', 'Vuelta', 'Pedido', 'Comprador', 'WhatsApp comprador', 'Correo comprador', 'Pago'];
-  const filas = ps.map(x => [x.n, x.d, x.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta', x.vuelta === '2AM' ? '2:00 hs' : x.vuelta === '5AM' ? '5:00 hs' : '', x.orden, x.comprador, x.wa, x.correo, x.estado]);
+  const cab = ['Nombre y Apellido', 'DNI', 'Punto de subida', 'Tramo', 'Vuelta', 'Pedido', 'Comprador', 'WhatsApp comprador', 'Correo comprador', 'Pago'];
+  const filas = ps.map(x => [x.n, x.d, ptoNom(x.p), x.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta', x.vuelta === '2AM' ? '2:00 hs' : x.vuelta === '5AM' ? '5:00 hs' : '', x.orden, x.comprador, x.wa, x.correo, x.estado]);
   const csv = '\ufeff' + [cab, ...filas].map(r => r.map(csvCel).join(',')).join('\r\n');
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

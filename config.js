@@ -15,7 +15,22 @@ window.ORGANIK = {
     maxPorPersona: 10,
   cierreWeb: "2027-01-02T14:00:00-03:00",
   puerta: { precio: 30000, topeCT: 18 },   // topeCT: hora límite de ingreso de las entradas CT: Tanda 2 CT y Tanda 3 CT (la puerta las retiene pasada esa hora)
-  // TRASLADOS: desactivados (se manejan de forma manual). Para reactivar hay que volver a poner el bloque "traslados".
+  // TRASLADOS (minibus Tucumán). El contador de lugares vive en Firestore (config/traslados) y se maneja desde el panel > Traslados.
+  traslados: {
+    cierre: "2027-01-01T23:59:59.999-03:00",   // última hora de venta de traslados
+    maxSolo: 2,                                  // máximo de lugares si compra SOLO traslado
+    salida: "Minibus con salida a las 18:00 hs desde Plaza San Martín, Parque Avellaneda o Plaza Urquiza (San Miguel de Tucumán), rumbo a Lo de Tino",
+    puntos: [   // puntos de subida (cada pasajero elige uno al comprar)
+      { id: "sanmartin",  nombre: "Plaza San Martín",   hora: "18:00 a 18:20 hs" },
+      { id: "avellaneda", nombre: "Parque Avellaneda",  hora: "18:20 a 18:40 hs" },
+      { id: "urquiza",    nombre: "Plaza Urquiza",      hora: "18:40 a 19:00 hs" }
+    ],
+    opciones: [
+      { id: "ida",        nombre: "Solo ida",                       detalle: "Sábado 02/01 · salida desde las 18:00 hs rumbo a Lo de Tino",                                                     tipo: "ida",        vuelta: "",    precio: 11000 },
+      { id: "idavuelta2", nombre: "Ida y vuelta · regreso 2:00 hs", detalle: "Ida sáb 02/01 desde las 18:00 hs · Vuelta 02:00 hs desde Lo de Tino (madrugada del dom 03/01)",              tipo: "idavuelta", vuelta: "2AM", precio: 18000 },
+      { id: "idavuelta5", nombre: "Ida y vuelta · regreso 5:00 hs", detalle: "Ida sáb 02/01 desde las 18:00 hs · Vuelta 05:00 hs desde Lo de Tino (madrugada del dom 03/01)",              tipo: "idavuelta", vuelta: "5AM", precio: 18000 }
+    ]
+  },
   tandas: [
   { id: "SuperEarly", nombre: "SuperEarly",       precio: 10000, desde: "2026-11-18T21:00:00-03:00", hasta: "2026-11-22T23:59:59.999-03:00" },
   { id: "Early1",     nombre: "Early tanda 1",    precio: 15000, desde: "2026-11-23T00:00:00-03:00", hasta: "2026-12-06T23:59:59.999-03:00" },

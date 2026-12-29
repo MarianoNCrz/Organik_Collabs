@@ -159,7 +159,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <div class="mono" id="ent-blk">Entrada<div id="tandas" style="margin-top:10px"></div></div>
       <div id="tr" hidden>
         <div class="mono" id="tr-tit">Traslado <span style="color:var(--mut)">(opcional)</span></div>
-        <p class="note" style="margin:6px 0 10px">Minibus desde Plaza Independencia, San Miguel de Tucumán. Salida el sábado 02/01 a las 17:00 hs. El punto de encuentro exacto se comparte por redes. Lugares limitados, por orden de llegada.</p>
+        <p class="note" style="margin:6px 0 10px">Minibus rumbo a Lo de Tino. <b>Ida (sáb 02/01):</b> Plaza San Martín 18:00 a 18:20 · Parque Avellaneda 18:20 a 18:40 · Plaza Urquiza 18:40 a 19:00 · salida a Lo de Tino 19:00 hs. <b>Vuelta:</b> 2 salidas desde Lo de Tino, 02:00 y 05:00 hs, pasando por las mismas plazas y parques de la ida. Lugares limitados, por orden de llegada.</p>
         <div id="tr-opts" style="display:grid;gap:10px"></div>
         <p class="mono" id="tr-lleno" hidden style="margin:10px 0 0;color:var(--amber)">Los traslados están agotados por el momento. Se habilitan más lugares próximamente: seguinos en redes.</p>
         <label class="mono" for="tq" id="ltq" style="display:none">Cantidad de lugares<select id="tq"></select></label>
@@ -171,7 +171,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         <li>Tu pedido queda <strong>PENDIENTE</strong> hasta que verifiquemos el pago. Es normal.</li>
         <li>Tenés <strong>48 horas</strong> para transferir y enviarnos el comprobante por WhatsApp. Si no, se cancela.</li>
         <li>Verificamos pagos de 10 a 23 hs. Te enviamos las entradas por email dentro de las 12 hs del pago.</li>
-        <li id="li-tr" hidden><strong>Traslado:</strong> salida el sábado 02/01 a las 17:00 hs desde Plaza Independencia (el punto exacto se comparte por redes). Lugares por orden de llegada, sin numerar. Sin cambios ni devoluciones.</li>
+        <li id="li-tr" hidden><strong>Traslado:</strong> ida el sábado 02/01 desde las 18:00 hs (Plaza San Martín, Parque Avellaneda o Plaza Urquiza, a elección) rumbo a Lo de Tino. Vuelta a las 02:00 o 05:00 hs desde Lo de Tino. Lugares por orden de llegada, sin numerar. Sin cambios ni devoluciones.</li>
         <li id="li-ct"><strong>Entradas CT (con tope horario):</strong> se ingresa únicamente <strong>hasta las 18 hs</strong>. Si llegás después, tendrás que pagar la diferencia en puerta. Asegurate de llegar a tiempo.</li>
         <li>Sin devoluciones. Si se suspende el evento, tu entrada vale para una de las 3 próximas fechas. <a href="terminos.html" target="_blank" rel="noopener">Ver Términos y Condiciones</a></li></ul></div>
       <p id="resumen" class="mono" style="margin:0;color:var(--leaf)"></p>
@@ -261,20 +261,21 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   }
   function leerPas(){
     var n=$('tr-pas').querySelectorAll('[data-pn]').length;
-    for(var i=0;i<n;i++){pasVals[i]={n:($('tr-pas').querySelector('[data-pn="'+i+'"]')||{}).value||'',d:($('tr-pas').querySelector('[data-pd="'+i+'"]')||{}).value||''}}
+    for(var i=0;i<n;i++){pasVals[i]={n:($('tr-pas').querySelector('[data-pn="'+i+'"]')||{}).value||'',d:($('tr-pas').querySelector('[data-pd="'+i+'"]')||{}).value||'',p:($('tr-pas').querySelector('[data-pp="'+i+'"]')||{}).value||''}}
   }
   function pintarPas(){
     if(!TR)return;
     var o=trSel(),L=+tq.value||1,box=$('tr-pas');
     if(!o){box.innerHTML='';return}
     leerPas();
-    var h='<p class="note" style="margin:12px 0 0">Completá nombre y DNI de cada pasajero (para la lista de abordaje).</p>';
+    var h='<p class="note" style="margin:12px 0 0">Completá nombre, DNI y punto de subida de cada pasajero (para la lista de abordaje).</p>';
     for(var i=0;i<L;i++){
-      var v=pasVals[i]||{n:'',d:''};
-      if(i===0&&!pasTocado[0]){v={n:$('n').value,d:$('d').value}}
+      var v=pasVals[i]||{n:'',d:'',p:''};
+      if(i===0&&!pasTocado[0]){v={n:$('n').value,d:$('d').value,p:v.p}}
       h+='<div class="mono" style="margin-top:12px;color:var(--leaf)">Pasajero '+(i+1)+'</div>'+
         '<label class="mono">Nombre y apellido<input type="text" data-pn="'+i+'" autocomplete="off" placeholder="Nombre y apellido" value="'+esc(v.n)+'"></label>'+
-        '<label class="mono">DNI<input type="text" data-pd="'+i+'" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Sin puntos" value="'+esc(v.d)+'"></label>';
+        '<label class="mono">DNI<input type="text" data-pd="'+i+'" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Sin puntos" value="'+esc(v.d)+'"></label>'+
+        '<label class="mono">Dónde subís<select data-pp="'+i+'"><option value="">Elegí el punto de subida</option>'+(TR.puntos||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(v.p===x.id?' selected':'')+'>'+esc(x.nombre)+' · '+esc(x.hora)+'</option>'}).join('')+'</select></label>';
     }
     box.innerHTML=h;
   }
@@ -360,10 +361,11 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     try{
       if(!O.emailScriptUrl||/COMPLETAR/.test(O.emailScriptUrl))return;
       var p={accion:'registro',id:c,nombre:(d||trd).nombre,correo:(d||trd).correo,cantidad:d?d.cantidad:0,tanda:d?d.tanda:'',total:(d?d.total:0)+(trd?trd.total:0)};
-      if(trd)p.traslado={tipo:trd.tipo,vuelta:trd.vuelta,lugares:trd.lugares};
+      if(trd)p.traslado={tipo:trd.tipo,vuelta:trd.vuelta,lugares:trd.lugares,puntos:trd.pasajeros.map(function(x){return x.p})};
       fetch(O.emailScriptUrl,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)}).catch(function(){});
     }catch(e){}
   }
+  function puntoNom(id){var x=((TR&&TR.puntos)||[]).filter(function(y){return y.id===id})[0];return x?x.nombre:''}
   function trTexto(trd){return (trd.tipo==='ida'?'Solo ida':'Ida y vuelta (regreso '+(trd.vuelta==='2AM'?'2:00':'5:00')+' hs)')+' · '+trd.lugares+(trd.lugares>1?' lugares':' lugar')}
   function mostrar(c,d,trd){
     var promo=d&&/^PROMO/.test(d.tandaNombre),tot=(d?d.total:0)+(trd?trd.total:0);
@@ -380,7 +382,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       '<p class="mono" style="margin-top:18px">Tu código de compra es <strong>'+c+'</strong>. Guardalo. También te enviamos estos datos por correo a '+esc(b.correo)+' (revisá spam o Promociones).</p>'+
       '<dl class="dl mono"><dt>Nombre</dt><dd>'+esc(b.nombre)+'</dd><dt>DNI</dt><dd>'+esc(b.dni)+'</dd><dt>Correo</dt><dd>'+esc(b.correo)+'</dd><dt>WhatsApp</dt><dd>'+esc(b.whatsapp)+'</dd>'+
       (d?'<dt>Entrada</dt><dd>'+esc(d.tandaNombre)+(d.cantidad>1&&!promo?' × '+d.cantidad:'')+'</dd>':'')+
-      (trd?'<dt>Traslado</dt><dd>'+esc(trTexto(trd))+'</dd><dt>Pasajeros</dt><dd>'+trd.pasajeros.map(function(p){return esc(p.n)}).join(', ')+'</dd>':'')+
+      (trd?'<dt>Traslado</dt><dd>'+esc(trTexto(trd))+'</dd><dt>Pasajeros</dt><dd>'+trd.pasajeros.map(function(p){return esc(p.n)+' ('+esc(puntoNom(p.p))+')'}).join(', ')+'</dd>':'')+
       '<dt>Monto a abonar</dt><dd>'+monto+'</dd><dt>Pago</dt><dd>'+esc(b.metodo)+'</dd></dl>';
     h+='<p class="mono" style="margin-top:14px;font-size:12.5px;line-height:1.55">Verificamos pagos de 10 a 23 hs y te enviamos '+(d?'las entradas':'los códigos')+(trd&&d?' y los QR del traslado':'')+' con su código QR por correo dentro de las 12 horas del pago. Si pasadas las 48 horas no recibimos el pago, el pedido se cancela y podés volver a comprar. <a href="terminos.html" target="_blank" rel="noopener" style="color:var(--leaf)">Términos y Condiciones</a></p>';
     ok.innerHTML=h; f.style.display='none'; ok.classList.add('show'); ok.scrollIntoView({behavior:'smooth',block:'start'});
@@ -391,7 +393,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var b=d||trd,tot=(d?d.total:0)+(trd?trd.total:0);
     $('cfd').innerHTML='<dt>Nombre</dt><dd>'+esc(b.nombre)+'</dd><dt>DNI</dt><dd>'+esc(b.dni)+'</dd><dt>Correo</dt><dd>'+esc(b.correo)+'</dd><dt>WhatsApp</dt><dd>'+esc(b.whatsapp)+'</dd>'+
       (d?'<dt>Entrada</dt><dd>'+esc(d.tandaNombre)+'</dd><dt>Cantidad</dt><dd>'+d.cantidad+'</dd>':'')+
-      (trd?'<dt>Traslado</dt><dd>'+esc(trTexto(trd))+'</dd><dt>Pasajeros</dt><dd>'+trd.pasajeros.map(function(p){return esc(p.n)+' ('+esc(p.d)+')'}).join('<br>')+'</dd>':'')+
+      (trd?'<dt>Traslado</dt><dd>'+esc(trTexto(trd))+'</dd><dt>Pasajeros</dt><dd>'+trd.pasajeros.map(function(p){return esc(p.n)+' ('+esc(p.d)+') · sube en '+esc(puntoNom(p.p))}).join('<br>')+'</dd>':'')+
       '<dt>Total</dt><dd>'+$$(tot)+(d&&trd?' (entradas '+$$(d.total)+' + traslado '+$$(trd.total)+')':d&&d.cantidad>1&&!/^PROMO/.test(d.tandaNombre)?' ('+d.cantidad+' × '+$$(d.precioUnitario)+')':'')+'</dd>';
     accion=fn; cf.hidden=false; $('cf-si').focus();
   }
@@ -425,7 +427,9 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         if(pn.length<3){err.textContent='Escribí nombre y apellido del pasajero '+(i+1)+'.';return}
         if(!/^\d{7,8}$/.test(pd)){err.textContent='Revisá el DNI del pasajero '+(i+1)+': son 7 u 8 números, sin puntos.';return}
         if(vistos[pd]){err.textContent='El DNI del pasajero '+(i+1)+' está repetido.';return}
-        vistos[pd]=1;pas.push({n:pn,d:pd});
+        var pp=(pasVals[i]||{}).p||'';
+        if(!(TR.puntos||[]).some(function(x){return x.id===pp})){err.textContent='Elegí dónde sube el pasajero '+(i+1)+'.';return}
+        vistos[pd]=1;pas.push({n:pn,d:pd,p:pp});
       }
       trd={nombre:n,dni:dni,correo:e,whatsapp:w,tipo:o.tipo,vuelta:o.vuelta,lugares:L,precioUnitario:o.precio,total:o.precio*L,pasajeros:pas,conEntrada:!solo,metodo:m,estado:'Pendiente'};
     }
