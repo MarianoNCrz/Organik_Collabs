@@ -161,7 +161,6 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <div class="mono" id="ent-blk">Entrada<div id="tandas" style="margin-top:10px"></div></div>
       <div id="tr" hidden>
         <div class="mono" id="tr-tit">Traslado <span style="color:var(--mut)">(opcional)</span></div>
-        <a href="#" id="tr-solo-a" class="cta2 grande">Quiero comprar solo el traslado</a>
         <p class="note" style="margin:6px 0 10px">Minibus rumbo a Lo de Tino. <b>Ida (sáb 02/01):</b> Plaza San Martín 18:00 a 18:20 · Parque Avellaneda 18:20 a 18:40 · Plaza Urquiza 18:40 a 19:00 · salida a Lo de Tino 19:00 hs. <b>Vuelta:</b> 2 salidas desde Lo de Tino, 02:00 y 05:00 hs, pasando por las mismas plazas y parques de la ida. Lugares limitados, por orden de llegada.</p>
         <div id="tr-opts" style="display:grid;gap:10px"></div>
         <p class="mono" id="tr-lleno" hidden style="margin:10px 0 0;color:var(--amber)">Los traslados están agotados por el momento. Se habilitan más lugares próximamente: seguinos en redes.</p>
@@ -216,7 +215,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   llenarQ();
 
   // ===== TRASLADO =====
-  var TR=O.traslados||null,tr={ok:false,cupo:0,vendidos:0},solo=false,tq=$('tq'),pasVals=[],pasTocado=[];
+  var TR=O.traslados||null,tr={ok:false,cupo:0,vendidos:0},tq=$('tq'),pasVals=[],pasTocado=[];
   var show=function(el,on){el.style.display=on?'':'none'};
   var fbp=null;
   function fb(){
@@ -241,11 +240,10 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function pintarTr(){
     var w=$('tr'),ver=!!TR&&trAbierto()&&tr.ok,lleno=ver&&trLibres()<=0;
     w.hidden=!ver;$('li-tr').hidden=!ver;
-    if(!ver){$('hero-tr').hidden=true;if(solo)setSolo(false);return}
+    if(!ver){$('hero-tr').hidden=true;return}
     $('tr-lleno').hidden=!lleno;
     TR.opciones.forEach(function(o){var r=$('tr_'+o.id);if(r){r.disabled=lleno;if(lleno&&r.checked){$('tr_sin').checked=true}}});
-    show($('tr-solo-a'),!lleno);$('hero-tr').hidden=false;
-    if(lleno&&solo)setSolo(false);
+    $('hero-tr').hidden=false;
     llenarTq();pintarPas();resumir();
   }
   function maxTr(){
@@ -280,18 +278,10 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     }
     box.innerHTML=h;
   }
-  function setSolo(on){
-    solo=on;show($('ent-blk'),!on);show($('lq'),!on);
-    var lc=$('li-ct');lc.style.display=on?'none':'';
-    $('tr-tit').innerHTML=on?'Traslado':'Traslado <span style="color:var(--mut)">(opcional)</span>';
-    $('tr-solo-a').textContent=on?'← Mejor quiero comprar también la entrada':'Quiero comprar solo el traslado';
-    if(on){var s1=$('tr_sin_l');show(s1,false);if($('tr_sin').checked){var p=$('tr_'+TR.opciones[0].id);if(p)p.checked=false}}
-    else{show($('tr_sin_l'),true);$('tr_sin').checked=true}
-    llenarTq();pintarPas();resumir();
-  }
+  // Compra SOLO traslado = hay un traslado elegido y ninguna entrada elegida (sin botones especiales)
+  function esSolo(){return !!TR&&!$('tr').hidden&&!!trSel()&&!elegida()}
   armarTr();
-  $('tr-solo-a').addEventListener('click',function(e){e.preventDefault();setSolo(!solo);$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
-  $('hero-tr').addEventListener('click',function(e){e.preventDefault();if(!solo)setSolo(true);$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
+  $('hero-tr').addEventListener('click',function(e){e.preventDefault();$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
   $('tr-pas').addEventListener('input',function(e){var i=e.target.getAttribute('data-pn');if(i===null)i=e.target.getAttribute('data-pd');if(i!==null)pasTocado[+i]=true;if(e.target.getAttribute('data-pd')!==null)e.target.value=e.target.value.replace(/\D/g,'')});
   ['n','d'].forEach(function(id){$(id).addEventListener('input',function(){if(!pasTocado[0]){var a=$('tr-pas').querySelector('[data-pn="0"]'),b=$('tr-pas').querySelector('[data-pd="0"]');if(a)a.value=$('n').value;if(b)b.value=$('d').value}})});
   if(TR&&fbListo()){leerCupo();setInterval(leerCupo,60000)}
@@ -308,7 +298,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   }
   function resumir(){
     var t=elegida(),n=+q.value||1,o=TR&&trSel(),L=o?(+tq.value||1):0,tt=o?o.precio*L:0;
-    if(solo){
+    if(esSolo()){
       btn.textContent='Reservar traslado ↗';
       res.textContent=o?'Total: '+$$(tt)+' (traslado: '+(L>1?L+' × '+$$(o.precio):L+' lugar')+')':'';
       return;
@@ -405,7 +395,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
   f.addEventListener('submit',function(ev){
     ev.preventDefault(); err.textContent=''; $('m').closest('.chk').classList.remove('err');
-    if(cerrada()&&!solo){dibujar();return}
+    if(cerrada()&&!esSolo()){dibujar();return}
     if($('web').checked){err.textContent='No pudimos procesar el formulario. Recargá la página y probá de nuevo.';return}
     var n=$('n').value.trim().replace(/\s+/g,' '),dni=$('d').value.replace(/\D/g,''),e=$('e').value.trim().toLowerCase(),w=$('w').value.replace(/\D/g,''),cant=+q.value,t=elegida(),m='Transferencia';
     if(n.length<3){err.textContent='Escribí tu nombre y apellido.';return}
@@ -413,8 +403,9 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){err.textContent='Revisá el correo: parece mal escrito.';return}
     if(w.length<8||w.length>15){err.textContent='Revisá el WhatsApp.';return}
     var o=TR&&!$('tr').hidden?trSel():null;
-    if(solo&&!o){err.textContent='Elegí el traslado que querés.';return}
-    if(!solo){
+    var sl=esSolo();
+    if(!t&&!o){err.textContent='Elegí una entrada o un traslado.';return}
+    if(!sl){
       if(!(cant>=1&&cant<=MAX)){err.textContent='Elegí entre 1 y '+MAX+' entradas.';return}
       if(!t||abiertas().indexOf(t)<0){err.textContent='Elegí una entrada disponible.';return}
     }
@@ -433,10 +424,10 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         if(!(TR.puntos||[]).some(function(x){return x.id===pp})){err.textContent='Elegí dónde sube el pasajero '+(i+1)+'.';return}
         vistos[pd]=1;pas.push({n:pn,d:pd,p:pp});
       }
-      trd={nombre:n,dni:dni,correo:e,whatsapp:w,tipo:o.tipo,vuelta:o.vuelta,lugares:L,precioUnitario:o.precio,total:o.precio*L,pasajeros:pas,conEntrada:!solo,metodo:m,estado:'Pendiente'};
+      trd={nombre:n,dni:dni,correo:e,whatsapp:w,tipo:o.tipo,vuelta:o.vuelta,lugares:L,precioUnitario:o.precio,total:o.precio*L,pasajeros:pas,conEntrada:!sl,metodo:m,estado:'Pendiente'};
     }
     if(!$('m').checked){var cj=$('m').closest('.chk');cj.classList.remove('err');void cj.offsetWidth;cj.classList.add('err');cj.scrollIntoView({behavior:'smooth',block:'center'});err.textContent='Tildá la casilla de +18 para continuar.';return}
-    var datos=solo?null:{nombre:n,dni:dni,correo:e,whatsapp:w,cantidad:cant,tanda:t.id,tandaNombre:t.nombre,precioUnitario:t.precio,total:t.precio*cant,metodo:m,estado:'Pendiente',mayor21:true};
+    var datos=sl?null:{nombre:n,dni:dni,correo:e,whatsapp:w,cantidad:cant,tanda:t.id,tandaNombre:t.nombre,precioUnitario:t.precio,total:t.precio*cant,metodo:m,estado:'Pendiente',mayor21:true};
     pedirConfirmacion(datos,trd,function(){
       if(datos&&abiertas().indexOf(t)<0){err.textContent='Esa entrada dejó de estar disponible.';return}
       var codigo=nuevoCodigo(); btn.disabled=true; btn.textContent='Enviando…';
