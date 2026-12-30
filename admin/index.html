@@ -162,8 +162,12 @@ const trDe = id => trs.find(t => t.id === id);
 // Plazo de pago: 48 hs desde que se hizo el pedido. Devuelve horas transcurridas (o null si no corresponde).
 const ms = x => x && x.creado && x.creado.toMillis ? x.creado.toMillis() : null;
 const horasDesde = x => { const c = ms(x); return c ? (Date.now() - c) / 3600000 : null; };
-const esVenc = x => x.estado === 'Pendiente' && horasDesde(x) !== null && horasDesde(x) >= 48;
-const sinMail = x => x.estado === 'Pagado' && !x.emailEnviado;
+// Mientras se está enviando el email (o hasta 90 s después de marcar PAGADO) no se muestran los carteles rojos; solo si el envío falla o tarda demasiado.
+const enviando = new Set(), fallo = new Set();
+const dejarEnviar = id => setTimeout(() => { enviando.delete(id); pintar(); pintarT(); }, 4000);
+const pasoGracia = x => { if (x.pagadoEn === undefined) return true; if (!x.pagadoEn || !x.pagadoEn.toMillis) return false; return Date.now() - x.pagadoEn.toMillis() >= 90000; };
+const esVenc = x => x.estado === 'Pendiente' && !enviando.has(x.id) && horasDesde(x) !== null && horasDesde(x) >= 48;
+const sinMail = x => x.estado === 'Pagado' && !x.emailEnviado && !enviando.has(x.id) && (fallo.has(x.id) || pasoGracia(x));
 const marcaMail = x => sinMail(x) ? '<span class="sm">✉ EMAIL SIN ENVIAR</span>' : '';
 function alertaMail() {
   const ps = pedidos.filter(sinMail), ts = trs.filter(sinMail), n = ps.length + ts.length, el = $('alerta-mail');
@@ -188,7 +192,7 @@ async function reintentarTodos() {
   ocupado = false;
 }
 const marcaPlazo = x => {
-  if (x.estado !== 'Pendiente') return '';
+  if (x.estado !== 'Pendiente' || enviando.has(x.id)) return '';
   const h = horasDesde(x); if (h === null) return '';
   if (h >= 48) { const ex = Math.floor(h - 48); return `<span class="venc">⏰ Pasaron 48 hs${ex >= 1 ? ' (hace ' + (ex >= 24 ? Math.floor(ex / 24) + ' d' : ex + ' h') + ')' : ''}</span>`; }
   const r = Math.ceil(48 - h); return `<span class="rest">quedan ${r} h</span>`;
@@ -218,8 +222,8 @@ function tarjeta(p) {
     <div class="m">${esc(p.id)} · ${esc(fecha)} · DNI ${esc(p.dni)}</div>
     <div>${esc(p.cantidad)} × ${esc(p.tandaNombre)} = <b>${$$(p.total)}</b> · ${esc(p.metodo)}</div>
     <div class="m">${esc(p.correo)} · <a href="${esc(waLink(p.whatsapp))}" target="_blank" rel="noopener">WhatsApp ${esc(p.whatsapp)}</a></div>
-    ${p.entradas ? `<div class="m">Entradas: ${esc(p.entradas.join(', '))}${p.estado === 'Pagado' && !p.emailEnviado ? ' · <b>email sin enviar</b>' : ''}</div>` : ''}
-    ${tr ? trBloque(tr) + `<div>Total del pedido (entradas + traslado): <b>${$$(p.total + tr.total)}</b></div>` : ''}
+    ${p.entradas ? `<div class="m">Entradas: ${esc(p.entradas.join(', '))}${sinMail(p) ? ' · <b>email sin enviar</b>' : ''}</div>` : ''}
+    ${tr ? trBloque(tr) + `<div>Total del pedido: <b>${$$(p.total + tr.total)}</b> <span class="m">(entradas ${$$(p.total)} + traslado ${$$(tr.total)})</span></div>` : ''}
     ${av.map(x => `<div class="w">⚠ ${esc(x)}</div>`).join('')}<div class="a">${acc}${tr ? trBotones(tr, p) : ''}</div></div>`;
 }
 
@@ -409,8 +413,9 @@ $('tcrec').onclick = async () => {
 };
 $('tlista').addEventListener('click', async ev => {
   const bt = ev.target.closest('button[data-a]'); if (!bt || ocupado) return; const t = trs.find(x => x.id === bt.dataset.id); if (!t) return;
-  ocupado = true; bt.disabled = true;
-  try { await accionTraslado(bt.dataset.a, t); } catch (e) { aviso('No se pudo completar: ' + e.message); }
+  ocupado = true; bt.disabled = true; enviando.add(t.id); fallo.delete(t.id);
+  try { await accionTraslado(bt.dataset.a, t); } catch (e) { fallo.add(t.id); aviso('No se pudo completar: ' + e.message); }
+  dejarEnviar(t.id);
   ocupado = false; bt.disabled = false;
 });
 // Lista de pasajeros: por tramo (ida 18:00 · vuelta 2 AM · vuelta 5 AM), para imprimir/guardar PDF o bajar en CSV
@@ -732,7 +737,7 @@ setInterval(() => { if ($('app').style.display !== 'none') estadoFin(); }, 60000
 $('lista').addEventListener('click', async ev => {
   const bt = ev.target.closest('button[data-a]'); if (!bt || ocupado) return;
   const p = pedidos.find(x => x.id === bt.dataset.id); if (!p) return;
-  ocupado = true; bt.disabled = true;
+  ocupado = true; bt.disabled = true; enviando.add(p.id); fallo.delete(p.id);
   try {
     if (/^tr_/.test(bt.dataset.a)) { const t = trDe(p.id); if (t) await accionTraslado(bt.dataset.a, t); }
     else if (bt.dataset.a === 'pagar') await pagar(p);
@@ -747,7 +752,7 @@ $('lista').addEventListener('click', async ev => {
       if (confirm('¿Anular el pedido de ' + p.nombre + '?' + (conTr ? '\nTambién se anula el traslado (' + t.lugares + ' lugar(es)) y se liberan los lugares.' : ''))) {
         await updateDoc(doc(db, 'pedidos', p.id), { estado: 'Anulado' }); if (conTr) await anularTraslado(t); aviso('Pedido anulado.'); }
     }
-  } catch (e) { aviso('No se pudo completar: ' + e.message + (p.estado === 'Pagado' || bt.dataset.a === 'pagar' ? ' · Si las entradas ya se crearon, usá "Reintentar envío del email".' : '')); }
-  ocupado = false; bt.disabled = false;
+  } catch (e) { fallo.add(p.id); aviso('No se pudo completar: ' + e.message + (p.estado === 'Pagado' || bt.dataset.a === 'pagar' ? ' · Si las entradas ya se crearon, usá "Reintentar envío del email".' : '')); }
+  ocupado = false; bt.disabled = false; dejarEnviar(p.id);
 });
 </script></body></html>

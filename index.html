@@ -365,8 +365,8 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var promo=d&&/^PROMO/.test(d.tandaNombre),tot=(d?d.total:0)+(trd?trd.total:0);
     var monto=$$(tot)+(d&&trd?' (entradas '+$$(d.total)+' + traslado '+$$(trd.total)+')':d&&d.cantidad>1&&!promo?' ('+d.cantidad+' × '+$$(d.precioUnitario)+')':'');
     var b=d||trd,partes=[];
-    if(d)partes.push(d.cantidad+(promo?' ('+d.tandaNombre+')':' × '+d.tandaNombre));
-    if(trd)partes.push('Traslado '+trTexto(trd));
+    if(d)partes.push(d.cantidad+(promo?' ('+d.tandaNombre+')':' × '+d.tandaNombre)+' = '+$$(d.total));
+    if(trd)partes.push('Traslado '+trTexto(trd)+' = '+$$(trd.total));
     var msg='Hola! Te envío el comprobante de mi compra '+c+'. '+b.nombre+' · DNI '+b.dni+' · '+partes.join(' + ')+' · Total '+$$(tot);
     var wa='https://wa.me/'+(O.whatsapp||'')+'?text='+encodeURIComponent(msg),tr_=O.transferencia||{};
     var h='<b>¡Pedido registrado!</b><div class="pend"><strong>Todavía NO está confirmado</strong>Tu pedido está PENDIENTE. Para confirmarlo tenés que hacer 2 cosas, en las próximas 48 horas:</div>'+
