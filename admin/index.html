@@ -76,6 +76,8 @@ body.ro .solo-admin,body.ro #exp,body.ro #tcupo-box,body.ro #tdesc,body.ro .a,bo
       <div class="g2"><label>Cupo (lugares en venta)<input id="tcupo" type="number" min="0" max="300" inputmode="numeric" value="21"></label><label>&nbsp;<button id="tcsave" type="button" class="p" style="width:100%;padding:12px">Guardar cupo</button></label></div>
       <div class="ayuda" style="font-size:12px;color:#888;margin:6px 0">Cuando se llenan los lugares la venta se suspende sola y llega un mail. Para habilitar más (por ejemplo, al pasar de minibus a colectivo) subí el cupo acá.</div>
       <button id="tcrec" type="button" style="width:100%;padding:10px">Recalcular lugares vendidos (si algo no cierra)</button>
+      <div class="solo-admin"><div id="tfin-msg" class="m" style="margin:10px 0 6px"></div>
+      <button id="tfin" type="button" style="width:100%;padding:10px">Enviar a finanzas los traslados ya pagados (se puede repetir sin problema)</button></div>
     </div>
     <div id="tdesc" style="margin:0 0 10px">
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tpdf" type="button" style="flex:1;padding:11px">🖨 Lista de pasajeros (imprimir / guardar PDF)</button><button id="tcsv" type="button" style="flex:1;padding:11px">⬇ Lista de pasajeros (CSV)</button></div>
@@ -310,10 +312,17 @@ async function enviarTraslado(t, ids) {
   if (!j.ok) throw new Error(/Cantidad de QR/.test(j.error || '') ? 'al script le falta la línea traslado_mail en doPost (ver instrucciones)' : (j.error || 'error desconocido'));
   await updateDoc(doc(db, 'traslados', t.id), { emailEnviado: true, emailEnviadoEn: serverTimestamp() });
 }
+// Espejo para finanzas: un doc por lugar (TR-OC-XXXXXX-n). Hora = la del pago, siempre la misma.
+const tramoFin = t => t.tipo === 'idavuelta' ? 'ida_vuelta' : 'ida';
+const finRef = (t, i) => doc(db, 'fin_traslados', 'TR-' + t.id + '-' + (i + 1));
+function finSet(b, t, hora) {
+  (t.pasajeros || []).forEach((_, i) => b.set(finRef(t, i), { orden: t.id, tramo: tramoFin(t), monto: Number(t.precioUnitario) || 0, medio: t.metodo || 'Transferencia', hora }));
+}
 async function aprobarTraslado(t) {
   const ids = t.pasajeros.map((_, i) => t.id + '_' + (i + 1)), b = writeBatch(db);   // QR del pasajero: OC-XXXXXX_1, _2...
   ids.forEach((id, i) => b.set(doc(db, 'pasajeros', id), { orden: t.id, nombre: t.pasajeros[i].n, dni: t.pasajeros[i].d, punto: t.pasajeros[i].p || '', tipo: t.tipo, vuelta: t.vuelta, subioIda: false, horaIda: '', subioVuelta: false, horaVuelta: '', creado: serverTimestamp() }));
   b.update(doc(db, 'traslados', t.id), { estado: 'Pagado', pasajeroIds: ids, emailEnviado: false, pagadoEn: serverTimestamp() });
+  finSet(b, t, serverTimestamp());
   await b.commit();
   await enviarTraslado(t, ids);
 }
@@ -321,6 +330,7 @@ async function anularTraslado(t) {   // libera los lugares y borra los pasajeros
   const b = writeBatch(db);
   (t.pasajeroIds || []).forEach(id => b.delete(doc(db, 'pasajeros', id)));
   b.update(doc(db, 'traslados', t.id), { estado: 'Anulado', pasajeroIds: [] });
+  (t.pasajeros || []).forEach((_, i) => b.delete(finRef(t, i)));
   if (cfgT) b.update(doc(db, 'config', 'traslados'), { vendidos: increment(-t.lugares) });
   await b.commit();
 }
@@ -375,6 +385,19 @@ $('tcsave').onclick = async () => {
     else if (n !== Number(cfgT.cupo)) { await updateDoc(doc(db, 'config', 'traslados'), { cupo: n }); aviso('✓ Cupo actualizado a ' + n + ' lugares.'); }
   } catch (e) { aviso('No se pudo guardar el cupo: ' + e.message); }
   ocupado = false;
+};
+$('tfin').onclick = async () => {
+  const pag = trs.filter(t => t.estado === 'Pagado');
+  if (!pag.length) { aviso('No hay traslados pagados.'); return; }
+  if (!confirm('Se van a dejar listos para finanzas ' + pag.length + ' pedido(s) de traslado pagados (' + pag.reduce((s, t) => s + (t.lugares || 0), 0) + ' lugares). Si ya estaban, no se duplica. ¿Seguir?')) return;
+  try {
+    for (let i = 0; i < pag.length; i += 40) {
+      const b = writeBatch(db);
+      pag.slice(i, i + 40).forEach(t => finSet(b, t, t.pagadoEn || t.creado || serverTimestamp()));
+      await b.commit();
+    }
+    aviso('✓ Listo: finanzas los toma en 1 minuto.');
+  } catch (e) { aviso('No se pudo: ' + (e.message || e)); }
 };
 $('tcrec').onclick = async () => {
   if (ocupado) return; ocupado = true;
