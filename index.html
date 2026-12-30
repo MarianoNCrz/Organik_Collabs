@@ -37,6 +37,8 @@ nav a{text-decoration:none}
 nav a:hover{color:var(--leaf)}
 .cta{display:inline-flex;align-items:center;gap:10px;background:var(--leaf);color:#0b130d;font-family:var(--mono);font-weight:500;font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:16px 24px;border:0;text-decoration:none;cursor:pointer}
 .cta:hover{background:var(--amber)}
+.cta2{display:inline-flex;align-items:center;gap:10px;background:transparent;color:var(--leaf);border:2px solid var(--leaf);font-family:var(--mono);font-weight:500;font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:14px 22px;text-decoration:none;cursor:pointer}.cta2:hover{background:var(--leaf);color:#0b130d}
+.cta2.grande{display:flex;justify-content:center;width:100%;box-sizing:border-box;font-size:15px;padding:18px 20px;margin:12px 0 14px;text-align:center}
 .antes{margin:0;padding:14px 16px;border:2px solid var(--amber);background:rgba(242,196,109,.08);font-size:12.5px;line-height:1.55;color:var(--fg)}
 .antes b{color:var(--amber);display:block;margin-bottom:6px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}
 .antes strong{color:var(--amber)}
@@ -138,7 +140,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div class="mono">Cupo<b>Limitado</b></div>
     <div class="mono">Acceso<b>+18</b></div>
   </div>
-  <div class="acts"><a class="cta" href="#entradas">Comprar entrada ↓</a><a class="ghost mono" href="https://frabjous-maamoul-c17db6.netlify.app" data-fiesta target="_blank" rel="noopener">Ver la fiesta ↗</a></div>
+  <div class="acts"><a class="cta" href="#entradas">Comprar entrada ↓</a><a class="cta2" id="hero-tr" href="#tr" hidden>Comprar traslado ↓</a><a class="ghost mono" href="https://frabjous-maamoul-c17db6.netlify.app" data-fiesta target="_blank" rel="noopener">Ver la fiesta ↗</a></div>
 </div></header>
 <section id="entradas"><div class="w rsvp">
   <div>
@@ -159,12 +161,12 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <div class="mono" id="ent-blk">Entrada<div id="tandas" style="margin-top:10px"></div></div>
       <div id="tr" hidden>
         <div class="mono" id="tr-tit">Traslado <span style="color:var(--mut)">(opcional)</span></div>
+        <a href="#" id="tr-solo-a" class="cta2 grande">Quiero comprar solo el traslado</a>
         <p class="note" style="margin:6px 0 10px">Minibus rumbo a Lo de Tino. <b>Ida (sáb 02/01):</b> Plaza San Martín 18:00 a 18:20 · Parque Avellaneda 18:20 a 18:40 · Plaza Urquiza 18:40 a 19:00 · salida a Lo de Tino 19:00 hs. <b>Vuelta:</b> 2 salidas desde Lo de Tino, 02:00 y 05:00 hs, pasando por las mismas plazas y parques de la ida. Lugares limitados, por orden de llegada.</p>
         <div id="tr-opts" style="display:grid;gap:10px"></div>
         <p class="mono" id="tr-lleno" hidden style="margin:10px 0 0;color:var(--amber)">Los traslados están agotados por el momento. Se habilitan más lugares próximamente: seguinos en redes.</p>
         <label class="mono" for="tq" id="ltq" style="display:none">Cantidad de lugares<select id="tq"></select></label>
         <div id="tr-pas"></div>
-        <p class="mono" style="margin:10px 0 0"><a href="#" id="tr-solo-a" style="color:var(--leaf);text-decoration:underline">Quiero comprar solo el traslado</a></p>
       </div>
       <label class="chk" for="m"><input id="m" type="checkbox"><span><b>Tengo 18 años o más</b> y acepto el derecho de admisión y los <a href="terminos.html" target="_blank" rel="noopener">Términos y Condiciones</a>.<small class="mono" style="display:block;color:var(--leaf);margin-top:6px">Tenés que tildar esta casilla para continuar</small></span></label>
       <div class="antes mono"><b>Antes de comprar</b><ul>
@@ -239,18 +241,17 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function pintarTr(){
     var w=$('tr'),ver=!!TR&&trAbierto()&&tr.ok,lleno=ver&&trLibres()<=0;
     w.hidden=!ver;$('li-tr').hidden=!ver;
-    if(!ver){if(solo)setSolo(false);return}
+    if(!ver){$('hero-tr').hidden=true;if(solo)setSolo(false);return}
     $('tr-lleno').hidden=!lleno;
     TR.opciones.forEach(function(o){var r=$('tr_'+o.id);if(r){r.disabled=lleno;if(lleno&&r.checked){$('tr_sin').checked=true}}});
-    show($('tr-solo-a').parentNode,!lleno);
+    show($('tr-solo-a'),!lleno);$('hero-tr').hidden=false;
     if(lleno&&solo)setSolo(false);
     llenarTq();pintarPas();resumir();
   }
   function maxTr(){
     var m;
-    if(solo)m=TR.maxSolo||2;
-    else{var t=elegida(),n=+q.value||1;m=t&&t.pack?t.pack:n}
-    return Math.max(0,Math.min(m,trLibres(),10));
+    m=10;   // tope por cliente: 10 lugares (igual que las entradas); el cliente elige cuántos
+    return Math.max(0,Math.min(m,trLibres()));
   }
   function llenarTq(){
     if(!TR)return;
@@ -283,13 +284,14 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     solo=on;show($('ent-blk'),!on);show($('lq'),!on);
     var lc=$('li-ct');lc.style.display=on?'none':'';
     $('tr-tit').innerHTML=on?'Traslado':'Traslado <span style="color:var(--mut)">(opcional)</span>';
-    $('tr-solo-a').textContent=on?'Mejor quiero comprar también la entrada':'Quiero comprar solo el traslado';
+    $('tr-solo-a').textContent=on?'← Mejor quiero comprar también la entrada':'Quiero comprar solo el traslado';
     if(on){var s1=$('tr_sin_l');show(s1,false);if($('tr_sin').checked){var p=$('tr_'+TR.opciones[0].id);if(p)p.checked=false}}
     else{show($('tr_sin_l'),true);$('tr_sin').checked=true}
     llenarTq();pintarPas();resumir();
   }
   armarTr();
-  $('tr-solo-a').addEventListener('click',function(e){e.preventDefault();setSolo(!solo)});
+  $('tr-solo-a').addEventListener('click',function(e){e.preventDefault();setSolo(!solo);$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
+  $('hero-tr').addEventListener('click',function(e){e.preventDefault();if(!solo)setSolo(true);$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
   $('tr-pas').addEventListener('input',function(e){var i=e.target.getAttribute('data-pn');if(i===null)i=e.target.getAttribute('data-pd');if(i!==null)pasTocado[+i]=true;if(e.target.getAttribute('data-pd')!==null)e.target.value=e.target.value.replace(/\D/g,'')});
   ['n','d'].forEach(function(id){$(id).addEventListener('input',function(){if(!pasTocado[0]){var a=$('tr-pas').querySelector('[data-pn="0"]'),b=$('tr-pas').querySelector('[data-pd="0"]');if(a)a.value=$('n').value;if(b)b.value=$('d').value}})});
   if(TR&&fbListo()){leerCupo();setInterval(leerCupo,60000)}
