@@ -202,7 +202,7 @@ const pedVenc = p => esVenc(p) || (p.estado === 'Pendiente' && !!trDe(p.id) && e
 const trTxt = t => (t.tipo === 'ida' ? 'Solo ida' : 'Ida y vuelta · regreso ' + (t.vuelta === '2AM' ? '2:00' : '5:00') + ' hs') + ' · ' + t.lugares + (t.lugares > 1 ? ' lugares' : ' lugar');
 const trBloque = t => `<div class="m" style="border-left:3px solid #8fd14f;padding-left:8px;margin:6px 0">🚌 <b>Traslado</b> <span class="b ${esc(t.estado)}">${esc(t.estado)}</span>: ${esc(trTxt(t))} = <b>${$$(t.total)}</b><br>Pasajeros: ${(t.pasajeros || []).map(x => esc(x.n) + ' (DNI ' + esc(x.d) + ' · sube: ' + esc(ptoNom(x.p)) + ')').join(' · ')}${t.estado === 'Pagado' && !t.emailEnviado ? '<br><b>email del traslado sin enviar</b>' : ''}</div>`;
 function trBotones(t, p) {   // botones del traslado dentro de la tarjeta del pedido (o de la pestaña Traslados)
-  if (t.estado === 'Pendiente') return (p && p.estado === 'Pendiente' ? '' : `<button class="p" data-a="tr_pagar" data-id="${esc(t.id)}">Marcar traslado PAGADO y enviar QR</button>`) + `<button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado</button>`;
+  if (t.estado === 'Pendiente') return (p && p.estado === 'Pendiente' ? '' : `<button class="p" data-a="tr_pagar" data-id="${esc(t.id)}">Marcar traslado PAGADO y enviar QR</button><button data-a="tr_reg" data-id="${esc(t.id)}">Reenviar email con datos de pago</button>`) + `<button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado</button>`;
   if (t.estado === 'Pagado') return `<button data-a="tr_reenviar" data-id="${esc(t.id)}">${t.emailEnviado ? 'Reenviar email del traslado' : 'Reintentar envío del email del traslado'}</button><button data-a="tr_anular" data-id="${esc(t.id)}">Anular traslado / devolver</button>`;
   return '';
 }
@@ -216,7 +216,7 @@ function tarjeta(p) {
   }
   const fecha = c ? new Date(c).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '';
   let acc = '';
-  if (p.estado === 'Pendiente') acc = `<button class="p" data-a="pagar" data-id="${esc(p.id)}">Marcar PAGADO y enviar entradas${tr && tr.estado === 'Pendiente' ? ' y traslado' : ''}</button><button data-a="anular" data-id="${esc(p.id)}">Anular${tr && tr.estado === 'Pendiente' ? ' (entradas y traslado)' : ''}</button>`;
+  if (p.estado === 'Pendiente') acc = `<button class="p" data-a="pagar" data-id="${esc(p.id)}">Marcar PAGADO y enviar entradas${tr && tr.estado === 'Pendiente' ? ' y traslado' : ''}</button><button data-a="reg" data-id="${esc(p.id)}">Reenviar email con datos de pago</button><button data-a="anular" data-id="${esc(p.id)}">Anular${tr && tr.estado === 'Pendiente' ? ' (entradas y traslado)' : ''}</button>`;
   else if (p.estado === 'Pagado') acc = `<button data-a="reenviar" data-id="${esc(p.id)}">${p.emailEnviado ? 'Reenviar email' : 'Reintentar envío del email'}</button><button data-a="devolver" data-id="${esc(p.id)}">Anular / devolver</button>`;
   return `<div class="o${esVenc(p) ? ' vencido' : ''}${sinMail(p) || (tr && sinMail(tr)) ? ' sinmail' : ''}"><div class="t"><span>${esc(p.nombre)}</span><span><span class="b ${esc(p.estado)}">${esc(p.estado)}</span>${marcaPlazo(p)}${marcaMail(p)}${tr && sinMail(tr) ? '<span class="sm">✉ TRASLADO SIN ENVIAR</span>' : ''}</span></div>
     <div class="m">${esc(p.id)} · ${esc(fecha)} · DNI ${esc(p.dni)}</div>
@@ -338,7 +338,16 @@ async function anularTraslado(t) {   // libera los lugares y borra los pasajeros
   if (cfgT) b.update(doc(db, 'config', 'traslados'), { vendidos: increment(-t.lugares) });
   await b.commit();
 }
+// Reenvía el email "pedido registrado" (datos para transferir). Es el mismo aviso que dispara la tienda; no requiere clave.
+function reenviarRegistro(p, t) {
+  if (!O.emailScriptUrl || /COMPLETAR/.test(O.emailScriptUrl)) throw new Error('falta la URL del script (config.js)');
+  const d = p || t;
+  const body = { accion: 'registro', id: d.id, nombre: d.nombre, correo: d.correo, cantidad: p ? p.cantidad : 0, tanda: p ? p.tanda : '', total: (p ? p.total : 0) + (t ? t.total : 0) };
+  if (t) body.traslado = { tipo: t.tipo, vuelta: t.vuelta, lugares: t.lugares, puntos: (t.pasajeros || []).map(x => x.p) };
+  return fetch(O.emailScriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+}
 async function accionTraslado(a, t) {
+  if (a === 'tr_reg') { aviso('Enviando email con los datos de pago...'); await reenviarRegistro(null, t); aviso('✓ Email con los datos de pago enviado a ' + t.correo); return; }
   if (a === 'tr_pagar') {
     if (!confirm(`¿Confirmás que ingresaron ${$$(t.total)} por el traslado de ${t.nombre}?\nSe envía el email con los QR de ${t.lugares} pasajero(s).`)) return;
     aviso('Creando pasajeros y enviando email...'); await aprobarTraslado(t); aviso('✓ Traslado confirmado y email enviado a ' + t.correo);
@@ -741,6 +750,7 @@ $('lista').addEventListener('click', async ev => {
   try {
     if (/^tr_/.test(bt.dataset.a)) { const t = trDe(p.id); if (t) await accionTraslado(bt.dataset.a, t); }
     else if (bt.dataset.a === 'pagar') await pagar(p);
+    else if (bt.dataset.a === 'reg') { aviso('Enviando email con los datos de pago...'); await reenviarRegistro(p, (trDe(p.id) || null)); aviso('✓ Email con los datos de pago enviado a ' + p.correo); }
     else if (bt.dataset.a === 'reenviar') { aviso('Enviando email...'); await enviar(p, p.entradas); aviso('✓ Email enviado a ' + p.correo); }
     else if (bt.dataset.a === 'devolver') {
       if (confirm('¿Anular las entradas pagas de ' + p.nombre + ' (' + (p.entradas || []).length + ')?\nSe borran del sistema y se avisa a finanzas como anulación. La devolución del dinero la hacés vos.')) {

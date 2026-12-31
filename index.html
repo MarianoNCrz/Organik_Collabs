@@ -220,7 +220,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   var show=function(el,on){el.style.display=on?'':'none'};
   var fbp=null;
   function fb(){
-    if(!fbp)fbp=Promise.all([import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js')]).then(function(m){return{S:m[1],db:m[1].getFirestore(m[0].initializeApp(O.firebase))}});
+    if(!fbp)fbp=Promise.all([import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js')]).then(function(m){var ap=m[0].initializeApp(O.firebase),db;try{db=m[1].initializeFirestore?m[1].initializeFirestore(ap,{experimentalAutoDetectLongPolling:true}):m[1].getFirestore(ap)}catch(e){db=m[1].getFirestore(ap)}return{S:m[1],db:db}});
     return fbp;
   }
   function fbListo(){return O.firebase&&!/COMPLETAR/.test(O.firebase.apiKey||'COMPLETAR')}
@@ -330,7 +330,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
   function guardar(codigo,datos,trd){
     if(!fbListo())return Promise.reject(new Error('sin configurar'));
-    var tiempo=new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'))},15000)});
+    var tiempo=new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'))},45000)});
     var trabajo=fb().then(function(x){
       var S=x.S,db=x.db;
       if(!trd)return S.setDoc(S.doc(db,'pedidos',codigo),Object.assign({},datos,{creado:S.serverTimestamp()}));
@@ -431,12 +431,13 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var datos=sl?null:{nombre:n,dni:dni,correo:e,whatsapp:w,cantidad:cant,tanda:t.id,tandaNombre:t.nombre,precioUnitario:t.precio,total:t.precio*cant,metodo:m,estado:'Pendiente',mayor21:true};
     pedirConfirmacion(datos,trd,function(){
       if(datos&&abiertas().indexOf(t)<0){err.textContent='Esa entrada dejó de estar disponible.';return}
-      var codigo=nuevoCodigo(); btn.disabled=true; btn.textContent='Enviando…';
-      guardar(codigo,datos,trd).then(function(){avisarRegistro(codigo,datos,trd);if(trd){tr.vendidos+=trd.lugares}mostrar(codigo,datos,trd)},function(er){
-        btn.disabled=false;resumir();var msg=String(er&&er.message||'');
+      var codigo=nuevoCodigo(); btn.disabled=true; btn.textContent='Enviando…'; var lento=setTimeout(function(){btn.textContent='Enviando… conexión lenta, no cierres la página'},8000);
+      guardar(codigo,datos,trd).then(function(){clearTimeout(lento);avisarRegistro(codigo,datos,trd);if(trd){tr.vendidos+=trd.lugares}mostrar(codigo,datos,trd)},function(er){
+        clearTimeout(lento);btn.disabled=false;resumir();var msg=String(er&&er.message||'');
         if(/^CUPO:/.test(msg)){var q2=+msg.slice(5);err.textContent=q2>0?'Quedan solo '+q2+' lugares de traslado. Elegí menos lugares o comprá sin traslado.':'Los lugares de traslado se agotaron recién. Podés comprar sin traslado.';leerCupo()}
         else if(/TRASLADO_NO_HABILITADO/.test(msg)){err.textContent='El traslado todavía no está habilitado.';leerCupo()}
-        else err.textContent='No pudimos registrar tu pedido. Revisá tu conexión y probá de nuevo.';
+        else if(msg==='timeout')err.textContent='Tu conexión está muy lenta y no pudimos confirmar tu pedido. Puede que ya esté registrado: NO lo repitas. Escribinos por WhatsApp con tu nombre y DNI y lo revisamos.';
+        else err.textContent='No pudimos registrar tu pedido. Revisá tu conexión y probá de nuevo. (Código: '+String(er&&er.code||msg||'?').replace(/[^\w:\- ]/g,'').slice(0,40)+')';
       });
     });
   });
