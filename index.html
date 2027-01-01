@@ -118,6 +118,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .tn b{font-weight:700;font-size:24px}.tn input{accent-color:var(--leaf);margin-right:10px}
 .tn:has(input:checked){border-color:var(--leaf)}
 .tn[hidden]{display:none}
+#datos{display:contents}
 #tandas{display:grid;gap:10px}
 .dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:16px 0 20px;font-size:16px}.dl dt{color:var(--mut)}.dl dd{margin:0;word-break:break-word}
 .ok p{margin:0 0 14px}.ok .cta{margin:4px 14px 10px 0}
@@ -155,11 +156,11 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div id="agotadas" hidden></div>
     <form id="f" novalidate>
       <div class="tr-tit" id="en-tit" style="margin-top:0">Entradas</div>
-      <label class="mono" for="n">Nombre y apellido<input id="n" type="text" autocomplete="name" placeholder="Tu nombre" required></label>
+      <div id="datos"><label class="mono" for="n">Nombre y apellido<input id="n" type="text" autocomplete="name" placeholder="Tu nombre" required></label>
       <label class="mono" for="d">DNI<input id="d" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Sin puntos" required></label>
       <label class="mono" for="e">Correo electrónico<input id="e" type="email" autocomplete="email" placeholder="tu@correo.com" required></label>
       <input id="web" name="no_completar_hp" type="checkbox" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0">
-      <label class="mono" for="w">WhatsApp<input id="w" type="tel" autocomplete="tel" placeholder="381 000 0000" required></label>
+      <label class="mono" for="w">WhatsApp<input id="w" type="tel" autocomplete="tel" placeholder="381 000 0000" required></label></div>
       <label class="mono" for="q" id="lq">Cantidad de entradas<select id="q"></select></label>
       <div class="mono" id="ent-blk">Entrada<div id="tandas" style="margin-top:10px"></div></div>
       <div id="tr" hidden>
@@ -266,19 +267,29 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   }
   function pintarPas(){
     if(!TR)return;
-    var o=trSel(),L=+tq.value||1,box=$('tr-pas');
-    if(!o){box.innerHTML='';return}
+    var o=trSel(),L=+tq.value||1,box=$('tr-pas'),dat=$('datos'),solo=esSolo();
+    if(box.contains(dat))$('f').insertBefore(dat,$('lq'));   // rescata los datos del comprador antes de redibujar
+    if(!o){box.innerHTML='';colocarDatos();return}
     leerPas();
-    var h='<p class="note" style="margin:12px 0 0">Completá nombre, DNI y punto de subida de cada pasajero (para la lista de abordaje).</p>';
+    var h='<p class="note" style="margin:12px 0 0">'+(solo?'Completá tus datos (sos el pasajero 1) y los de cada pasajero, con su punto de subida (para la lista de abordaje).':'Completá nombre, DNI y punto de subida de cada pasajero (para la lista de abordaje).')+'</p>';
     for(var i=0;i<L;i++){
       var v=pasVals[i]||{n:'',d:'',p:''};
-      if(i===0&&!pasTocado[0]){v={n:$('n').value,d:$('d').value,p:v.p}}
-      h+='<div class="mono" style="margin-top:12px;color:var(--leaf)">Pasajero '+(i+1)+'</div>'+
-        '<label class="mono">Nombre y apellido<input type="text" data-pn="'+i+'" autocomplete="off" placeholder="Nombre y apellido" value="'+esc(v.n)+'"></label>'+
-        '<label class="mono">DNI<input type="text" data-pd="'+i+'" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Sin puntos" value="'+esc(v.d)+'"></label>'+
+      if(i===0&&(solo||!pasTocado[0])){v={n:$('n').value,d:$('d').value,p:v.p}}
+      var es0=solo&&i===0;
+      h+='<div class="mono" style="margin-top:12px;color:var(--leaf)">Pasajero '+(i+1)+(es0?' · tus datos':'')+'</div>'+(es0?'<div id="slot-datos"></div>':'')+
+        '<label class="mono"'+(es0?' style="display:none"':'')+'>Nombre y apellido<input type="text" data-pn="'+i+'" autocomplete="off" placeholder="Nombre y apellido" value="'+esc(v.n)+'"></label>'+
+        '<label class="mono"'+(es0?' style="display:none"':'')+'>DNI<input type="text" data-pd="'+i+'" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Sin puntos" value="'+esc(v.d)+'"></label>'+
         '<label class="mono">Dónde subís<select data-pp="'+i+'"><option value="">Elegí el punto de subida</option>'+(TR.puntos||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(v.p===x.id?' selected':'')+'>'+esc(x.nombre)+' · '+esc(x.hora)+'</option>'}).join('')+'</select></label>';
     }
     box.innerHTML=h;
+    colocarDatos();
+  }
+  // Los datos del comprador viven arriba; en "solo traslado" se muestran dentro de "Pasajero 1"
+  function colocarDatos(){
+    var dat=$('datos'),slot=$('slot-datos');
+    dat.style.display=(noneSel()&&!trSel())?'none':'';   // solo traslado sin traslado elegido todavía: no mostrar datos arriba
+    if(esSolo()&&slot){if(dat.parentNode!==slot)slot.appendChild(dat)}
+    else if(dat.parentNode!==$('f')||dat.nextElementSibling!==$('lq'))$('f').insertBefore(dat,$('lq'));
   }
   // Compra SOLO traslado = hay un traslado elegido y ninguna entrada elegida (sin botones especiales)
   function noneSel(){var r=$('t_none');return !!r&&r.checked}
@@ -287,7 +298,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   armarTr();
   $('hero-tr').addEventListener('click',function(e){e.preventDefault();if(!elegida()&&$('t_none')&&!$('t-none').hidden){$('t_none').checked=true;llenarTq();pintarPas();syncNone();resumir()}$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
   $('tr-pas').addEventListener('input',function(e){var i=e.target.getAttribute('data-pn');if(i===null)i=e.target.getAttribute('data-pd');if(i!==null)pasTocado[+i]=true;if(e.target.getAttribute('data-pd')!==null)e.target.value=e.target.value.replace(/\D/g,'')});
-  ['n','d'].forEach(function(id){$(id).addEventListener('input',function(){if(!pasTocado[0]){var a=$('tr-pas').querySelector('[data-pn="0"]'),b=$('tr-pas').querySelector('[data-pd="0"]');if(a)a.value=$('n').value;if(b)b.value=$('d').value}})});
+  ['n','d'].forEach(function(id){$(id).addEventListener('input',function(){if(esSolo()||!pasTocado[0]){var a=$('tr-pas').querySelector('[data-pn="0"]'),b=$('tr-pas').querySelector('[data-pd="0"]');if(a)a.value=$('n').value;if(b)b.value=$('d').value}})});
   if(TR&&fbListo()){leerCupo();setInterval(leerCupo,60000)}
 
   var cierre=Date.parse(O.cierreWeb||'2100-01-01T00:00:00-03:00');
@@ -420,7 +431,8 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       if(!trAbierto()){err.textContent='La venta de traslados ya terminó.';leerCupo();return}
       var L=+tq.value||0;
       if(!(L>=1&&L<=maxTr())){err.textContent='Elegí cuántos lugares de traslado querés.';return}
-      leerPas();var pas=[],vistos={};
+      leerPas();if(sl){pasVals[0]=pasVals[0]||{};pasVals[0].n=$('n').value;pasVals[0].d=$('d').value}   // en solo traslado, el pasajero 1 es quien compra
+      var pas=[],vistos={};
       for(var i=0;i<L;i++){
         var pn=((pasVals[i]||{}).n||'').trim().replace(/\s+/g,' '),pd=((pasVals[i]||{}).d||'').replace(/\D/g,'');
         if(pn.length<3){err.textContent='Escribí nombre y apellido del pasajero '+(i+1)+'.';return}
