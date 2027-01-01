@@ -17,7 +17,7 @@ window.ORGANIK = {
   puerta: { precio: 30000, topeCT: 18 },   // topeCT: hora límite de ingreso de las entradas CT: Tanda 2 CT y Tanda 3 CT (la puerta las retiene pasada esa hora)
   // TRASLADOS (minibus Tucumán). El contador de lugares vive en Firestore (config/traslados) y se maneja desde el panel > Traslados.
   traslados: {
-    cierre: "2027-01-01T23:59:59.999-03:00",   // última hora de venta de traslados
+    cierre: "2027-01-02T13:59:59.999-03:00",   // última hora de venta de traslados (igual que las entradas)
     maxSolo: 2,                                  // máximo de lugares si compra SOLO traslado
     salida: "Minibus con salida a las 18:00 hs desde Plaza San Martín, Parque Avellaneda o Plaza Urquiza (San Miguel de Tucumán), rumbo a Lo de Tino",
     puntos: [   // puntos de subida (cada pasajero elige uno al comprar)
