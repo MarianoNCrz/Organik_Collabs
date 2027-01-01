@@ -117,6 +117,7 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .tn{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);padding:14px 16px;cursor:pointer;font-size:20px}
 .tn b{font-weight:700;font-size:24px}.tn input{accent-color:var(--leaf);margin-right:10px}
 .tn:has(input:checked){border-color:var(--leaf)}
+.tn[hidden]{display:none}
 #tandas{display:grid;gap:10px}
 .dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:16px 0 20px;font-size:16px}.dl dt{color:var(--mut)}.dl dd{margin:0;word-break:break-word}
 .ok p{margin:0 0 14px}.ok .cta{margin:4px 14px 10px 0}
@@ -241,11 +242,11 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function pintarTr(){
     var w=$('tr'),ver=!!TR&&trAbierto()&&tr.ok,lleno=ver&&trLibres()<=0;
     w.hidden=!ver;$('li-tr').hidden=!ver;
-    if(!ver){$('hero-tr').hidden=true;return}
+    if(!ver){$('hero-tr').hidden=true;syncNone();return}
     $('tr-lleno').hidden=!lleno;
     TR.opciones.forEach(function(o){var r=$('tr_'+o.id);if(r){r.disabled=lleno;if(lleno&&r.checked){$('tr_sin').checked=true}}});
     $('hero-tr').hidden=false;
-    llenarTq();pintarPas();resumir();
+    llenarTq();pintarPas();syncNone();resumir();
   }
   function maxTr(){
     var m;
@@ -280,9 +281,11 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     box.innerHTML=h;
   }
   // Compra SOLO traslado = hay un traslado elegido y ninguna entrada elegida (sin botones especiales)
-  function esSolo(){return !!TR&&!$('tr').hidden&&!!trSel()&&!elegida()}
+  function noneSel(){var r=$('t_none');return !!r&&r.checked}
+  function syncNone(){var n=$('t-none'),on=!!TR&&!$('tr').hidden;if(n){n.hidden=!on;if(!on&&$('t_none').checked)$('t_none').checked=false}show($('lq'),!noneSel())}
+  function esSolo(){return !!TR&&!$('tr').hidden&&!!trSel()&&noneSel()&&!elegida()}
   armarTr();
-  $('hero-tr').addEventListener('click',function(e){e.preventDefault();$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
+  $('hero-tr').addEventListener('click',function(e){e.preventDefault();if(!elegida()&&$('t_none')&&!$('t-none').hidden){$('t_none').checked=true;llenarTq();pintarPas();syncNone();resumir()}$('tr').scrollIntoView({behavior:'smooth',block:'start'})});
   $('tr-pas').addEventListener('input',function(e){var i=e.target.getAttribute('data-pn');if(i===null)i=e.target.getAttribute('data-pd');if(i!==null)pasTocado[+i]=true;if(e.target.getAttribute('data-pd')!==null)e.target.value=e.target.value.replace(/\D/g,'')});
   ['n','d'].forEach(function(id){$(id).addEventListener('input',function(){if(!pasTocado[0]){var a=$('tr-pas').querySelector('[data-pn="0"]'),b=$('tr-pas').querySelector('[data-pd="0"]');if(a)a.value=$('n').value;if(b)b.value=$('d').value}})});
   if(TR&&fbListo()){leerCupo();setInterval(leerCupo,60000)}
@@ -320,10 +323,11 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if(k===visibles)return; visibles=k;
     if(!ab.length){box.innerHTML='<p class="mono" style="margin:0">La venta de entradas no está habilitada en este momento.</p>';bloquear(true);resumir();return}
     bloquear(false);
-    box.innerHTML=ab.map(function(t){return '<label class="tn" for="t_'+t.id+'"><span><input type="radio" name="tanda" id="t_'+t.id+'" value="'+t.id+'"'+(ab.length===1?' checked':'')+'>'+esc(t.nombre)+'</span><b>'+$$(t.precio*(t.pack||1))+'</b></label>'}).join('');
-    llenarQ();llenarTq();pintarPas();resumir();
+    box.innerHTML=ab.map(function(t){return '<label class="tn" for="t_'+t.id+'"><span><input type="radio" name="tanda" id="t_'+t.id+'" value="'+t.id+'">'+esc(t.nombre)+'</span><b>'+$$(t.precio*(t.pack||1))+'</b></label>'}).join('')+
+      '<label class="tn" for="t_none" id="t-none" hidden><span><input type="radio" name="tanda" id="t_none" value="none">No quiero entrada · solo traslado</span><b></b></label>';
+    llenarQ();llenarTq();pintarPas();syncNone();resumir();
   }
-  f.addEventListener('change',function(e){var nm=e.target&&e.target.name;if(nm==='tanda')llenarQ();if(nm==='tanda'||nm==='tr'||(e.target&&e.target.id==='q')){llenarTq();pintarPas()}else if(e.target&&e.target.id==='tq')pintarPas();resumir()});
+  f.addEventListener('change',function(e){var nm=e.target&&e.target.name;if(nm==='tanda')llenarQ();if(nm==='tanda'||nm==='tr'||(e.target&&e.target.id==='q')){llenarTq();pintarPas()}else if(e.target&&e.target.id==='tq')pintarPas();syncNone();if(nm==='tanda'&&noneSel()&&!trSel())$('tr').scrollIntoView({behavior:'smooth',block:'start'});resumir()});
   fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){var d=r.headers.get('Date');if(d)desfase=Date.parse(d)-Date.now()}).catch(function(){}).then(function(){dibujar();setInterval(dibujar,15000)});
 
   function nuevoCodigo(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(6)),s='OC-';for(var i=0;i<6;i++)s+=a[r[i]%a.length];return s}
@@ -405,7 +409,8 @@ footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if(w.length<8||w.length>15){err.textContent='Revisá el WhatsApp.';return}
     var o=TR&&!$('tr').hidden?trSel():null;
     var sl=esSolo();
-    if(!t&&!o){err.textContent='Elegí una entrada o un traslado.';return}
+    if(noneSel()&&!o){err.textContent='Marcaste que no querés entrada: elegí un traslado (Solo ida o Ida y vuelta).';$('tr').scrollIntoView({behavior:'smooth',block:'start'});return}
+    if(!t&&!sl){err.textContent=(TR&&!$('tr').hidden)?'Elegí tu entrada. Si solo querés el traslado, marcá «No quiero entrada».':'Elegí una entrada.';return}
     if(!sl){
       if(!(cant>=1&&cant<=MAX)){err.textContent='Elegí entre 1 y '+MAX+' entradas.';return}
       if(!t||abiertas().indexOf(t)<0){err.textContent='Elegí una entrada disponible.';return}
