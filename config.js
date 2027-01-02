@@ -13,11 +13,11 @@ window.ORGANIK = {
   whatsapp: "5493814666911",            // WhatsApp de Organik (prueba): 549 + código de área + número, sin + ni espacios
   transferencia: { alias: "ORGANIK.ACCESOS", titular: "Sofia Soledad ALDERETE", cbu: "1430001713040589640019" },   // alias de prueba; titular y CBU se muestran si los completás
     maxPorPersona: 10,
-  cierreWeb: "2027-01-02T14:00:00-03:00",
+  cierreWeb: "2027-01-02T18:00:00-03:00",
   puerta: { precio: 30000, topeCT: 18 },   // topeCT: hora límite de ingreso de las entradas CT: Tanda 2 CT y Tanda 3 CT (la puerta las retiene pasada esa hora)
   // TRASLADOS (minibus Tucumán). El contador de lugares vive en Firestore (config/traslados) y se maneja desde el panel > Traslados.
   traslados: {
-    cierre: "2027-01-02T13:59:59.999-03:00",   // última hora de venta de traslados (igual que las entradas)
+    cierre: "2027-01-02T17:00:00-03:00",   // fin de venta de traslados
     maxSolo: 2,                                  // máximo de lugares si compra SOLO traslado
     salida: "Minibus con salida a las 18:00 hs desde Plaza San Martín, Parque Avellaneda o Plaza Urquiza (San Miguel de Tucumán), rumbo a Lo de Tino",
     puntos: [   // puntos de subida (cada pasajero elige uno al comprar)
@@ -42,6 +42,6 @@ window.ORGANIK = {
   { id: "Tanda3ST",   nombre: "Tanda 3 ST · sin tope horario",         precio: 23000, desde: "2026-12-21T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
   // PROMO: pagan 3, entran 4 = $69.000 por 4 entradas (4 × $17.250). "pack" = entradas por promo. Sin tope horario.
   { id: "Promo3x4",   nombre: "PROMO · Pagan 3, Entran 4",             precio: 17250, pack: 4, desde: "2026-12-22T00:00:00-03:00", hasta: "2026-12-31T23:59:59.999-03:00" },
-  { id: "Tanda4",     nombre: "Tanda 4",                               precio: 30000, desde: "2027-01-01T00:00:00-03:00", hasta: "2027-01-02T14:00:00-03:00" }
+  { id: "Tanda4",     nombre: "Tanda 4",                               precio: 30000, desde: "2027-01-01T00:00:00-03:00", hasta: "2027-01-02T18:00:00-03:00" }
 ]
 };
